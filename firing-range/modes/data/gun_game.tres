@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ModeRule" format=3]
+[ext_resource type="Script" path="res://modes/mode_rule.gd" id="rule"]
+[ext_resource type="Resource" path="res://weapons/data/wayline_pistol.tres" id="w0"]
+[ext_resource type="Resource" path="res://weapons/data/rill_smg.tres" id="w1"]
+[ext_resource type="Resource" path="res://weapons/data/halberd_rifle.tres" id="w2"]
+[ext_resource type="Resource" path="res://weapons/data/breakwater_shotgun.tres" id="w3"]
+[ext_resource type="Script" path="res://weapons/weapon_data.gd" id="type"]
+
+[resource]
+script = ExtResource("rule")
+id = &"gun_game"
+title = "Gun Game"
+objective = "Earn one elimination with each of four weapons before your third death."
+kind = 2
+bot_count = 3
+score_limit = 3
+weapons = Array[ExtResource("type")]([ExtResource("w0"), ExtResource("w1"), ExtResource("w2"), ExtResource("w3")])

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ModeRule" format=3]
+[ext_resource type="Script" path="res://modes/mode_rule.gd" id="rule"]
+
+[resource]
+script = ExtResource("rule")
+id = &"survival"
+title = "Survival Waves"
+objective = "Clear three waves in one life. Health and magazines refill between waves."
+kind = 0
+waves = PackedInt32Array(2, 4, 6)
