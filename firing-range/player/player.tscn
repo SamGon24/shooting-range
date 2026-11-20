@@ -1,4 +1,4 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://player/player_controller.gd" id="1_controller"]
 [ext_resource type="Resource" path="res://player/data/movement_default.tres" id="2_settings"]
@@ -18,6 +18,7 @@
 [ext_resource type="Script" path="res://equipment/equipment_controller.gd" id="14_equipment"]
 [ext_resource type="Resource" path="res://equipment/data/shrike_frag.tres" id="15_frag"]
 [ext_resource type="Resource" path="res://equipment/data/glare_flash.tres" id="16_flash"]
+[ext_resource type="Script" path="res://equipment/grenade_hand_view.gd" id="17_hand"]
 
 [node name="Player" type="CharacterBody3D" groups=["player"]]
 collision_layer = 2
@@ -51,6 +52,10 @@ camera_feel = NodePath("../..")
 [node name="PlateView" type="Node3D" parent="Head/CameraFeel/Camera" node_paths=PackedStringArray("health")]
 script = ExtResource("13_plate_view")
 health = NodePath("../../../../Health")
+
+[node name="GrenadeHandView" type="Node3D" parent="Head/CameraFeel/Camera" node_paths=PackedStringArray("equipment")]
+script = ExtResource("17_hand")
+equipment = NodePath("../../../../Equipment")
 
 [node name="Weapons" type="Node" parent="." node_paths=PackedStringArray("player")]
 script = ExtResource("4_weapons")

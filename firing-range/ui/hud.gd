@@ -15,6 +15,8 @@ var hybrid: HybridOptic
 var status_view: PlayerStatusView
 var damage_indicator: DamageIndicator
 var death_screen: DeathScreen
+var equipment_view: EquipmentView
+var flash_overlay: FlashOverlay
 var _health: PlayerHealth
 var _stats_dirty: bool = false
 var _stats_elapsed: float = 0.0
@@ -51,6 +53,12 @@ func _ready() -> void:
 	death_screen = DeathScreen.new()
 	death_screen.name = "DeathScreen"
 	add_child(death_screen)
+	equipment_view = EquipmentView.new()
+	equipment_view.name = "Equipment"
+	add_child(equipment_view)
+	flash_overlay = FlashOverlay.new()
+	flash_overlay.name = "FlashOverlay"
+	add_child(flash_overlay)
 	ViewSettings.changed.connect(_refresh_preferences)
 	_refresh_preferences()
 	feedback.feedback.connect(feedback_view.show_feedback)
@@ -152,6 +160,14 @@ func bind_health(health: PlayerHealth) -> void:
 	health.damaged.connect(func(_hit: ProjectileHit, _zone: TargetSettings.Zone, _amount: float, incoming: Vector3, applied: bool) -> void:
 		damage_indicator.show_damage(incoming, applied))
 	health.respawned.connect(damage_indicator.clear)
+	health.respawned.connect(flash_overlay.clear)
+
+
+## Connects the grenade counts, fuse readout and flash whiteout.
+func bind_equipment(equipment: EquipmentController, grenades: GrenadeSystem) -> void:
+	equipment_view.equipment = equipment
+	if grenades != null and not grenades.player_flashed.is_connected(flash_overlay.flash):
+		grenades.player_flashed.connect(flash_overlay.flash)
 
 
 func _bind_from_tree() -> void:
@@ -159,6 +175,10 @@ func _bind_from_tree() -> void:
 		var health := get_tree().get_first_node_in_group(PlayerHealth.GROUP) as PlayerHealth
 		if health != null:
 			bind_health(health)
+	if equipment_view.equipment == null:
+		var equipment := get_tree().get_first_node_in_group(EquipmentController.GROUP) as EquipmentController
+		if equipment != null:
+			bind_equipment(equipment, get_tree().get_first_node_in_group(GrenadeSystem.GROUP) as GrenadeSystem)
 	if _controller != null:
 		return
 	var controller := get_tree().get_first_node_in_group(WeaponController.GROUP) as WeaponController

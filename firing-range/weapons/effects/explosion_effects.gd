@@ -11,6 +11,9 @@ extends Node3D
 @export_range(0.01, 1.0, 0.01) var flash_radius_fraction: float = 0.35
 @export_range(0.01, 1.0, 0.01, "suffix:m") var flash_start_radius_m: float = 0.15
 @export var flash_color: Color = Color(1.0, 0.4, 0.08, 0.45)
+## Flash grenade pop: a smaller, white flash with the same pooled voices.
+@export var flashbang_color: Color = Color(1.0, 1.0, 1.0, 0.8)
+@export_range(0.1, 5.0, 0.1, "suffix:m") var flashbang_radius_m: float = 1.2
 @export_group("Sound")
 @export_range(1, 16) var sound_capacity: int = 4
 @export_range(-40.0, 6.0, 0.5, "suffix:dB") var sound_volume_db: float = -10.0
@@ -25,6 +28,7 @@ var _flashes: MultiMesh
 var _points: PackedVector3Array = PackedVector3Array()
 var _ages: PackedFloat32Array = PackedFloat32Array()
 var _radii: PackedFloat32Array = PackedFloat32Array()
+var _colors: PackedColorArray = PackedColorArray()
 var _next_flash: int = 0
 var _sounds: Array[AudioStreamPlayer3D] = []
 var _next_sound: int = 0
@@ -38,6 +42,7 @@ func _ready() -> void:
 	_ages.resize(flash_capacity)
 	_ages.fill(flash_lifetime)
 	_radii.resize(flash_capacity)
+	_colors.resize(flash_capacity)
 	var sphere := SphereMesh.new()
 	sphere.radius = 1.0
 	sphere.height = 2.0
@@ -69,12 +74,26 @@ func _bind() -> void:
 	var explosions := get_tree().get_first_node_in_group(ExplosionSystem.GROUP) as ExplosionSystem
 	if explosions != null:
 		explosions.exploded.connect(show_explosion)
+	var grenades := get_tree().get_first_node_in_group(GrenadeSystem.GROUP) as GrenadeSystem
+	if grenades != null:
+		grenades.detonated.connect(_on_grenade)
+
+
+func _on_grenade(point: Vector3, data: EquipmentData) -> void:
+	# Frags already arrive through ExplosionSystem.exploded.
+	if data.flash != null:
+		_show(point, flashbang_radius_m, flashbang_color)
 
 
 func show_explosion(point: Vector3, data: ExplosionData) -> void:
+	_show(point, data.radius_m * flash_radius_fraction, flash_color)
+
+
+func _show(point: Vector3, radius: float, color: Color) -> void:
 	_points[_next_flash] = point
 	_ages[_next_flash] = 0.0
-	_radii[_next_flash] = data.radius_m * flash_radius_fraction
+	_radii[_next_flash] = radius
+	_colors[_next_flash] = color
 	_next_flash = (_next_flash + 1) % flash_capacity
 	var voice: AudioStreamPlayer3D = _sounds[_next_sound]
 	_next_sound = (_next_sound + 1) % sound_capacity
@@ -111,7 +130,7 @@ func _process(delta: float) -> void:
 		var progress: float = _ages[index] / flash_lifetime
 		var radius: float = lerpf(flash_start_radius_m, _radii[index], progress)
 		_flashes.set_instance_transform(_flash_count, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * radius), _points[index]))
-		var color: Color = flash_color
+		var color: Color = _colors[index]
 		color.a *= 1.0 - progress
 		_flashes.set_instance_color(_flash_count, color)
 		_flash_count += 1
