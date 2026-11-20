@@ -108,11 +108,14 @@ func test_a_casing_takes_the_weapons_size_mass_and_port_direction() -> void:
 func test_a_casing_falls_lands_and_is_put_away_in_gameplay_time() -> void:
 	var body: RigidBody3D = _pool.eject(_port(Vector3(0.0, 1.0, 0.0)), Vector3(0.012, 0.012, 0.045), BRASS, Vector3.ZERO)
 	# The pool's scatter is randomly seeded, so an occasional high bounce
-	# lands later than the median; allow up to 1.5 s instead of one frame.
-	for _tick: int in 90:
-		await wait_physics_frames(1)
+	# lands later than the median. Wait the original 40 frames, and up to
+	# 1.5 s in all if the casing is still in the air; the expiry check below
+	# relies on at least 40 frames having passed.
+	await wait_physics_frames(40)
+	for _tick: int in 50:
 		if body.global_position.y < 0.1:
 			break
+		await wait_physics_frames(1)
 	assert_lt(body.global_position.y, 0.1, "on the floor")
 	assert_gt(body.global_position.y, -0.05, "not through it")
 	get_tree().paused = true
