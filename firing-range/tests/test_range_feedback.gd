@@ -108,3 +108,14 @@ func test_each_target_keeps_its_own_first_shot_time() -> void:
 	_fire_and_land(100.0, 32.0, 32.1)
 	ViewSettings.ttk_from_first_shot = false
 	assert_almost_eq(_feedback.stats.last_time_to_kill, 2.1, 0.0001, "the first dummy's clock began at 30.0")
+
+func test_non_player_round_damages_dummy_without_a_player_hitmarker() -> void:
+	var spec := ProjectileSpec.new()
+	spec.stats_eligible = false
+	spec.gravity_scale = 0
+	spec.damage = 20
+	_system.fire(Vector3(0, 1.2, 0), Vector3.FORWARD, spec, ProjectileSystem.HOSTILE_MASK)
+	_system.advance(0.05)
+	assert_eq(_dummy.state.armor, 30.0)
+	assert_eq(_events.size(), 0)
+	assert_eq(_feedback.stats.hits, 0)

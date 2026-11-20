@@ -89,6 +89,8 @@ func _on_shot_finished(shot_id: int) -> void:
 
 
 func _on_dummy_damaged(hit: ProjectileHit, zone: TargetSettings.Zone, amount: float, dummy: TargetDummy) -> void:
+	if hit.spec != null and not hit.spec.stats_eligible:
+		return
 	var headshot: bool = zone == TargetSettings.Zone.HEAD
 	var kind: HitFeedback.Kind = HitFeedback.pick(dummy.last_plate_breaks, dummy.state.dead)
 	_record_hit(hit.shot_id, dummy.get_instance_id(), headshot, dummy.state.dead, true)
@@ -112,6 +114,8 @@ func _on_dummy_damaged(hit: ProjectileHit, zone: TargetSettings.Zone, amount: fl
 
 func _on_steel_rang(plate: SteelPlate) -> void:
 	var hit: ProjectileHit = plate.last_hit
+	if hit.spec != null and not hit.spec.stats_eligible:
+		return
 	_record_hit(hit.shot_id, plate.get_instance_id(), false, false, false)
 	feedback.emit(HitFeedback.Kind.HIT, hit.position, 0.0, false)
 
