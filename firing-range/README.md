@@ -4,6 +4,8 @@ A first-person shooter MVP set on a military-style firing range, built in Godot 
 
 ## Status
 
+**Milestone 18 implemented, owner play-test pending.** Choose **Game Modes** for Survival Waves, Team Deathmatch or Gun Game. [Match rules and play-test](#milestone-18--game-modes)
+
 **Milestone 17 implemented, owner play-test pending.** Choose **Bot Practice** and a difficulty from the main menu. See the [bot practice checklist](#bot-practice-play-test).
 
 **Milestone 16 implemented.** Select **Challenges** on the main menu to play one of four scored runs. Owner play-test pending. [Rules and play-test](#milestone-16--range-challenges).
@@ -182,6 +184,7 @@ You can also open `project.godot` in the editor and press F5.
 | Clear all attachments on the equipped weapon | F10 |
 | Reset range stats, hitmarkers and damage numbers | T |
 | Quick retry during a challenge or on its results screen | Y |
+| Expand or collapse the match scoreboard during play | Tab or D-pad Left |
 | Pause / resume; release / restore mouse | Esc or controller Start |
 | Navigate menus and Armory | Up/Down, Tab/Shift+Tab; controller D-pad or left stick |
 | Adjust focused slider | Left/Right; controller D-pad or left stick |
@@ -306,6 +309,8 @@ These go after `--` on the command line and are mainly for Movie Maker captures 
 | `--incoming-interval=SECONDS` | Changes the `--incoming-fire` period |
 | `--bots=easy`, `--bots=normal`, `--bots=hard` | Open Bot Practice with the chosen difficulty |
 | `--bot-count=N` | Set the practice population (1–8, default 4) |
+| `--mode=survival`, `--mode=teams`, `--mode=gun_game` | Start a match directly |
+| `--scoreboard` | Start a match with the detailed scoreboard open |
 | `--vulnerable` | Turns range invulnerability off for this run only, without saving it |
 
 For example, switch to the pistol, aim at the unarmored 25 m dummy, fire, and log the hit:
@@ -595,10 +600,11 @@ Disconnecting the active pad pauses the range and clears held/toggled actions.
 | RS click | Attack with equipped knife / shield | V (or fire) |
 | D-pad Up | Cycle sniper zero | Z |
 | D-pad Down | Insert armor plate (hold to chain) | 4 |
+| D-pad Left | Toggle match scoreboard | Tab |
 | Back | Reset range statistics | T |
 | D-pad Right | Quick retry during a challenge or at results | Y |
 | Start | Pause | Esc |
-| D-pad / left stick, A, B | Navigate menus including Bot Practice, accept, back | Arrows, Enter, Esc |
+| D-pad / left stick, A, B | Navigate menus, choose a match, start the next wave, return from results | Arrows, Enter, Esc |
 
 Settings includes controller X/Y rates, radial dead zone, linear/cubic ramp,
 controller invert Y, aim slowdown, rumble, hold/toggle ADS/crouch/sprint and
@@ -829,3 +835,36 @@ their bays after three seconds.
 5. Compare all three difficulties with your usual loadout. **The owner should
    judge reaction time, firing cues, difficulty and any visible stutter.**
    For the maximum population, run `godot -- --bots=hard --bot-count=8`.
+
+## Milestone 18 — Game Modes
+
+Open **Game Modes** in the main menu. Matches use Normal bots. You can take
+damage in all three modes even with range invulnerability enabled. Your
+spawn-with-plates preference still applies.
+
+| Mode | Objective | After an elimination |
+|---|---|---|
+| Survival Waves | Clear waves of 2, 4 and 6 opponents in one life. | Downed bots stay down. Choose **Start wave** to refill health and both magazines between waves. |
+| Team Deathmatch | You and three Blue allies face four Orange bots. First team to 10 wins. | Participants respawn. Each opposing elimination earns one team point. Allies are protected from friendly damage. |
+| Gun Game | Earn one elimination each with the Wayline, Rill, Halberd and Breakwater, in order. | The next weapon equips automatically. You keep your stage on respawn. A final-stage elimination wins and a third death ends the run. |
+
+The compact scoreboard shows the objective and your eliminations and deaths.
+Press **Tab / D-pad Left** for the wave sizes, the team roster with individual
+scores, or the weapon list. At the results screen, choose **Main menu**.
+
+### Game modes play-test
+
+1. Start Survival with your usual Armory loadout. Spend ammo in both slots and
+   clear the first wave. Check the intermission, full health and fresh magazines
+   at the next spawn. Finish all three waves and check Victory. In a fresh run,
+   let a bot eliminate you and check Defeat.
+2. Start Team Deathmatch. Identify your three Blue allies and the four Orange
+   opponents. Toggle the scoreboard, watch an ally score and follow the totals
+   to 10. **Judge team colors, text legibility and any obstruction while moving.**
+3. In Gun Game, try switching weapons manually, then get an elimination with
+   each assigned weapon. Check that a respawn preserves your stage. Return to
+   Play and verify your usual Armory loadout. **Judge the pacing and difficulty
+   of the four stages and all three Survival waves.**
+4. **Use a physical controller** to choose a mode, open and close the scoreboard
+   with D-pad Left, continue a wave with A, and return to the menu. Check focus,
+   input feel and any visible frame hitches during a busy team match.

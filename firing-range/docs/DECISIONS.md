@@ -2103,3 +2103,88 @@ navigation bake reproduced the checked-in mesh byte for byte. The difficulty
 picker and practice scene were inspected in 720p captures. Difficulty, cue
 readability in motion, and physical controller feel await the numbered owner
 play-test in the README.
+
+## Milestone 18 — Game modes
+
+### Rules and tuning reference
+
+The mode picker and command-line entry points use the same three `ModeRule`
+Resources in `modes/data/`. The initial values keep the team match within the
+M17 bot cap and give Survival and Gun Game short, finite runs for play-testing.
+All three use the existing Normal difficulty.
+
+| Resource | Starting population | Win and loss conditions |
+|---|---|---|
+| `survival.tres` | 2 opponents, then 4, then 6 | Clear the third wave to win. One player death ends the run. |
+| `teams.tres` | Player and 3 Blue bots against 4 Orange bots | First team to 10 opposing eliminations wins. Both teams respawn. |
+| `gun_game.tres` | 3 opponents | One elimination each with Wayline, Rill, Halberd and Breakwater wins. The third player death ends the run. |
+
+`MatchState` owns scores, wave, weapon stage and result for one run. A slot
+can concede one elimination per life. `MatchSession` attributes bot hits to
+the individual bot's projectile Resource and player hits to the existing
+logical shot ID. Team points include bot-on-bot eliminations. This lets a
+teammate win a match while the player is down. Blue and Orange use different
+torso colors on their existing batched meshes. Allies block incoming hits
+without taking friendly damage. Controller aim slowdown skips allies.
+
+Between Survival waves, the player chooses when to continue. A fresh scene
+loads the Armory selection, refills both magazines and health, and applies the
+spawn-with-plates preference. The run retains its elimination count. Match
+vulnerability is local to the session. Gun Game gives the player an unfitted
+weapon on each promotion and preserves the stage across respawns. A projectile
+still in flight from an earlier stage can score an elimination, but promotion
+requires the current stage's weapon. The match never writes the Armory loadout.
+
+### Performance on the Iris Plus 655
+
+Measured in a focused 1280×720 Compatibility window, with the full scoreboard
+open and the player firing. Each sample covers ten seconds after warm-up.
+The mixed fixture keeps eight props and twelve ragdoll parts awake while five
+bots continue playing. The ordinary match allows all seven bots to act.
+
+| Team Deathmatch workload | Cap | Average fps | 1% low fps | Worst frame ms | Frames >25 ms |
+|---|---|---:|---:|---:|---:|
+| Initial arena, mixed stress | 60 | 60.0 | 47.8 | 25.81 | 1 |
+| Initial arena, mixed stress | Off | 132.3 | 66.0 | 18.55 | 0 |
+| Initial arena, ordinary match | 60 | 60.0 | 51.9 | 25.26 | 1 |
+| Final arena, mixed stress | 60 | 60.0 | 53.9 | 19.43 | 0 |
+| Final arena, mixed stress | Off | 164.1 | 65.6 | 23.22 | 0 |
+| Final arena, ordinary match | 60 | 60.0 | 46.5 | 26.71 | 1 |
+
+Match arenas omit the range's distance signs and stripes. This reduced measured
+mixed-scene draw calls from 104 to 74 and removed sign text from behind the
+team silhouettes. Downed bots also skip opponent selection. Free Range and
+Bot Practice retain their distance markers.
+
+Every listed sample had 100% window focus, zero dropped projectiles and at
+most two sight rays per physics tick. Two attempts with 0% focus were excluded.
+The final mixed runs recorded 539 decisions and 36 bot shots and met both
+budgets. The ordinary run recorded 837 decisions and 60 bot shots. One frame
+took 26.71 ms, so the strict capped limit remains open for that workload.
+A 3v3 roster is a lower-cost tuning option if that hitch recurs in play.
+
+To repeat the mixed workload from the project directory, run
+`godot --always-on-top -- --mode=teams --scoreboard --perf-probe --perf-fire --perf-stress`.
+For uncapped, add `--disable-vsync --max-fps 0` before the `--` separator.
+
+### Verification and owner play-test
+
+The match tests cover wave sizes and resupply, one elimination per life, both
+team results, friendly damage, weapon progression and late projectiles. An
+idle-player match reached Orange 10, Blue 9 through live bot hits. Exiting
+through its results screen returned to the main menu with zero bots and a
+clean shutdown. The menu and free range also booted cleanly headless. One
+forced exit during a running team match reported three live ObjectDB instances.
+A verbose repeat exited cleanly, so their types could not be confirmed.
+
+Final regression: **504/504 GUT tests, 8,589 assertions, 307.8 s**. Headless
+boots of the main menu, the free range and each mode (`--mode=survival`,
+`--mode=teams`, `--mode=gun_game`) were clean. Each mode boot was a forced exit
+300 frames into a live match, and none reported leaked instances, so the
+earlier three-instance report did not reproduce. It stays unexplained rather
+than fixed.
+
+Inspected 720p Movie Maker frames of the mode picker, Survival intermission,
+team result and live roster. At the spawn viewpoint the expanded scoreboard
+fits above the crosshair. The numbered README play-test covers readability
+in motion, difficulty and physical-controller navigation.
