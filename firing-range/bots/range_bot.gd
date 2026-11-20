@@ -21,6 +21,8 @@ var _level: BotDifficulty
 var _equipment: WeaponData
 var _seed: int
 var _round: ProjectileSpec
+## Seconds of flash blindness left: no sight, no shots, until it wears off.
+var blind_left := 0.0
 var shots_fired := 0
 var decisions := 0
 var sight_queries := 0
@@ -88,9 +90,21 @@ func _reset_bot() -> void:
 	rotation.y = atan2(facing.x, facing.z)
 	_side = 1
 	heard = false
+	blind_left = 0.0
 	path.clear()
 	goal = home
 	waypoint = 0
+
+func eye_position() -> Vector3:
+	return global_position + Vector3.UP * 1.35
+
+## Keeps the longer of the current and the new blindness.
+func blind(seconds: float) -> void:
+	if not state.dead and seconds > 0.0:
+		blind_left = maxf(blind_left, seconds)
+
+func is_blind() -> bool:
+	return blind_left > 0.0
 
 func hear(source: Vector3) -> void:
 	var offset: Vector3 = source - global_position
@@ -119,7 +133,7 @@ func decide(health: PlayerHealth, system: ProjectileSystem, opponent: RangeBot =
 	if state.dead:
 		return
 	decisions += 1
-	var eye: Vector3 = global_position + Vector3.UP * 1.35
+	var eye: Vector3 = eye_position()
 	var target: Vector3 = health.get_torso_zone().global_position
 	var target_live: bool = team != 0 and not health.is_dead()
 	if opponent != null:
@@ -127,7 +141,7 @@ func decide(health: PlayerHealth, system: ProjectileSystem, opponent: RangeBot =
 		target_live = not opponent.state.dead
 	var offset: Vector3 = target - eye
 	var seen := false
-	if target_live and BotBrain.in_view(facing, offset):
+	if target_live and not is_blind() and BotBrain.in_view(facing, offset):
 		_query.from = eye
 		_query.to = target
 		sight_queries += 1
@@ -143,7 +157,7 @@ func decide(health: PlayerHealth, system: ProjectileSystem, opponent: RangeBot =
 	var yaw: float = atan2(facing.x, facing.z)
 	if not is_equal_approx(yaw, rotation.y):
 		rotation.y = yaw
-	if shoot:
+	if shoot and not is_blind():
 		var miss: Vector2 = brain.aim_offset()
 		var direction: Vector3 = (offset + facing.cross(Vector3.UP) * miss.x + Vector3.UP * miss.y).normalized()
 		# Start just outside this dummy's zones. The projectile handles subsequent collisions.
@@ -171,6 +185,7 @@ func _plan_route() -> void:
 		path = NavigationServer3D.map_get_path(map, global_position, goal, true)
 
 func _physics_process(delta: float) -> void:
+	blind_left = maxf(blind_left - delta, 0.0)
 	if _flash_left > 0:
 		_flash_left -= delta
 		if _flash_left <= 0:

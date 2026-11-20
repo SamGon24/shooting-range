@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://equipment/equipment_data.gd" id="1"]
+[ext_resource type="Script" path="res://ballistics/explosion_data.gd" id="2"]
+
+[sub_resource type="Resource" id="blast"]
+script = ExtResource("2")
+arming_distance_m = 0.0
+radius_m = 7.0
+inner_radius_m = 1.5
+damage = 150.0
+impulse_n_s = 30.0
+occlusion = true
+surface_offset_m = 0.05
+
+[resource]
+script = ExtResource("1")
+display_name = "Shrike F-1"
+slot = 0
+capacity = 2
+throw_speed = 15.0
+throw_pitch_bonus_degrees = 8.0
+inherit_velocity = 1.0
+recovery_seconds = 0.5
+fuse_seconds = 3.5
+cookable = true
+radius_m = 0.045
+restitution = 0.35
+tangential_keep = 0.7
+rest_speed = 0.8
+explosion = SubResource("blast")

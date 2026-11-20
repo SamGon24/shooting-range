@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://equipment/equipment_data.gd" id="1"]
+[ext_resource type="Script" path="res://equipment/flash_data.gd" id="2"]
+
+[sub_resource type="Resource" id="flash"]
+script = ExtResource("2")
+radius_m = 20.0
+inner_radius_m = 4.0
+max_seconds = 3.0
+behind_factor = 0.25
+min_seconds = 0.15
+
+[resource]
+script = ExtResource("1")
+display_name = "Glare T-2"
+slot = 1
+capacity = 2
+throw_speed = 16.0
+throw_pitch_bonus_degrees = 8.0
+inherit_velocity = 1.0
+recovery_seconds = 0.4
+fuse_seconds = 1.6
+cookable = false
+radius_m = 0.04
+restitution = 0.35
+tangential_keep = 0.7
+rest_speed = 0.8
+flash = SubResource("flash")
