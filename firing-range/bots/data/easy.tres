@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="BotDifficulty" load_steps=2 format=3]
+[ext_resource type="Script" path="res://bots/bot_difficulty.gd" id="1"]
+[resource]
+script = ExtResource("1")
+title = "Easy"
+reaction_seconds = 1.1
+initial_error = 2.6
+settled_error = 0.65
