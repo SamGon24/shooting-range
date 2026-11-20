@@ -195,7 +195,11 @@ func load_bindings(path: String = BINDINGS_PATH) -> void:
 	for action: StringName in defaults:
 		if String(action).begins_with("ui_"):
 			continue
-		var stored: Variant = config.get_value("actions", action, null)
+		# Files saved before an action existed simply lack it; get_value with
+		# a null default would log an error for each one.
+		if not config.has_section_key("actions", action):
+			continue
+		var stored: Variant = config.get_value("actions", action)
 		if not stored is Array:
 			continue
 		var events: Array[InputEvent] = []
