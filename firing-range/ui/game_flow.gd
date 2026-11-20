@@ -15,6 +15,10 @@ func _ready() -> void:
 	config.load_from_disk(config_path)
 	# Existing probe/capture commands remain direct range runs.
 	for argument: String in OS.get_cmdline_user_args():
+		for level: BotDifficulty in BotPractice.LEVELS:
+			if argument == "--bots=" + level.title.to_lower():
+				play(null, level)
+				return
 		for rule: ChallengeRule in ChallengeMenu.RULES:
 			if argument == "--challenge=" + String(rule.id):
 				play(rule)
@@ -51,6 +55,7 @@ func show_menu(focus_armory: bool = false) -> void:
 	var menu := MainMenu.new()
 	menu.config = config
 	menu.settings_path = settings_path
+	menu.bots_requested.connect(func(level: BotDifficulty) -> void: play.call_deferred(null, level))
 	menu.challenges_requested.connect(show_challenges.call_deferred)
 	menu.play_requested.connect(play.call_deferred)
 	menu.armory_requested.connect(show_armory.call_deferred)
@@ -92,7 +97,7 @@ func show_challenges(result: ChallengeAttempt = null) -> void:
 	add_child(screen)
 
 
-func play(rule: ChallengeRule = null) -> void:
+func play(rule: ChallengeRule = null, level: BotDifficulty = null) -> void:
 	_clear()
 	var transition: int = _transition
 	# action_release does not clear just_pressed in the current physics tick.
@@ -106,8 +111,16 @@ func play(rule: ChallengeRule = null) -> void:
 	range_scene.pause_menu.settings_path = settings_path
 	range_scene.pause_menu.return_to_menu_enabled = true
 	range_scene.pause_menu.return_requested.connect(show_menu.call_deferred)
+	range_scene.bot_practice = level != null
 	active = range_scene
 	add_child(range_scene)
+	if level != null:
+		var practice := BotPractice.new()
+		practice.difficulty = level
+		for argument: String in OS.get_cmdline_user_args():
+			if argument.begins_with("--bot-count="):
+				practice.requested_count = argument.get_slice("=", 1).to_int()
+		range_scene.add_child(practice)
 	if rule != null:
 		var hud := range_scene.get_node("Hud") as Hud
 		hud.hide_free_range_stats()

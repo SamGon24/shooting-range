@@ -1,6 +1,7 @@
 class_name MainMenu
 extends Control
 signal play_requested
+signal bots_requested(level: BotDifficulty)
 signal challenges_requested
 signal armory_requested
 signal quit_requested
@@ -11,6 +12,9 @@ var play_button: Button
 var armory_button: Button
 var settings_button: Button
 var settings_back: Button
+var _bot_menu: VBoxContainer
+var _bot_button: Button
+var _normal_difficulty: Button
 var _home: VBoxContainer
 var _settings: VBoxContainer
 var _panel: SettingsPanel
@@ -35,10 +39,11 @@ func _ready() -> void:
 	armory_button = MenuStyle.button("Armory", func() -> void: armory_requested.emit())
 	settings_button = MenuStyle.button("Settings", show_settings)
 	var challenges: Button = MenuStyle.button("Challenges", func() -> void: challenges_requested.emit())
+	_bot_button = MenuStyle.button("Bot Practice", _show_bot_menu)
 	var quit_button: Button = MenuStyle.button("Quit", func() -> void: quit_requested.emit())
-	for button: Button in [play_button, armory_button, settings_button, challenges, quit_button]:
+	for button: Button in [play_button, armory_button, settings_button, challenges, _bot_button, quit_button]:
 		_home.add_child(button)
-	SettingsPanel.wire_focus([play_button, armory_button, settings_button, challenges, quit_button])
+	SettingsPanel.wire_focus([play_button, armory_button, settings_button, challenges, _bot_button, quit_button])
 	var summary := VBoxContainer.new()
 	summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	summary.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -72,7 +77,41 @@ func _ready() -> void:
 	focusables.append_array(_panel.focusables)
 	SettingsPanel.wire_focus(focusables)
 	_settings.hide()
+	_build_bot_menu(margin)
 	play_button.grab_focus()
+
+
+func _build_bot_menu(margin: MarginContainer) -> void:
+	_bot_menu = VBoxContainer.new()
+	_bot_menu.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_bot_menu.add_theme_constant_override("separation", 12)
+	margin.add_child(_bot_menu)
+	_bot_menu.add_child(MenuStyle.label("Bot Practice", 32))
+	_bot_menu.add_child(MenuStyle.label("Choose a difficulty. Range invulnerability follows your settings."))
+	var buttons: Array[Control] = []
+	for level: BotDifficulty in BotPractice.LEVELS:
+		var button: Button = MenuStyle.button(level.title, bots_requested.emit.bind(level))
+		if level == BotPractice.LEVELS[1]:
+			_normal_difficulty = button
+		_bot_menu.add_child(button)
+		buttons.append(button)
+	var back: Button = MenuStyle.button("Back", _close_bot_menu)
+	_bot_menu.add_child(back)
+	buttons.append(back)
+	SettingsPanel.wire_focus(buttons)
+	_bot_menu.hide()
+
+
+func _show_bot_menu() -> void:
+	(_home.get_parent() as Control).hide()
+	_bot_menu.show()
+	_normal_difficulty.grab_focus()
+
+
+func _close_bot_menu() -> void:
+	_bot_menu.hide()
+	(_home.get_parent() as Control).show()
+	_bot_button.grab_focus()
 
 
 func show_settings() -> void:
@@ -93,6 +132,9 @@ func close_settings() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _settings.visible and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")):
+	if _bot_menu.visible and event.is_action_pressed("ui_cancel"):
+		_close_bot_menu()
+		get_viewport().set_input_as_handled()
+	elif _settings.visible and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")):
 		close_settings()
 		get_viewport().set_input_as_handled()

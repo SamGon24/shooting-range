@@ -60,6 +60,7 @@ const WORLD_LAYER: int = 1
 @export_group("Physics props")
 @export_range(0, 8) var prop_count: int = 8
 
+var bot_practice: bool = false
 var _geometry: Node3D
 var _grid_materials: Dictionary[Color, ShaderMaterial] = {}
 var _flat_materials: Dictionary[Color, StandardMaterial3D] = {}
@@ -274,6 +275,8 @@ func _build_targets() -> void:
 	add_child(targets)
 	var hits := TargetHits.new()
 	targets.add_child(hits)
+	if bot_practice:
+		return
 	for index: int in marker_distances.size():
 		var lane: int = index % lane_count
 		var x: float = -get_lanes_width() * 0.5 + lane_width * (float(lane) + 0.3)

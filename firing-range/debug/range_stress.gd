@@ -24,6 +24,9 @@ func _start() -> void:
 	_spec = weapon.projectile
 	for node: Node in get_tree().get_nodes_in_group(&"target_dummy"):
 		var dummy := node as TargetDummy
+		# In bot practice keep two ragdolls awake and the other brains active.
+		if dummy is RangeBot and _dummies.size() >= 2:
+			continue
 		if OS.get_cmdline_user_args().has("--perf-popdown"):
 			dummy.ragdoll_enabled = false
 		_dummies.append(dummy)

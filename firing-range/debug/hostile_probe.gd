@@ -1,6 +1,6 @@
 class_name HostileProbe
 extends Node
-## Debug stand-in for enemy fire until bots exist. The `debug_incoming_fire`
+## Debug source of incoming rounds for isolated player-health checks. The `debug_incoming_fire`
 ## key (K) fires one real rifle round at the player's torso from a random
 ## bearing. It flies with `ProjectileSystem.HOSTILE_MASK`, so riot shields,
 ## cover and the player's hit zones all behave as they will against bots, and

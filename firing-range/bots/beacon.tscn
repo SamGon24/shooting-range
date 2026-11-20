@@ -1,0 +1,20 @@
+[gd_scene load_steps=5 format=3]
+[sub_resource type="StandardMaterial3D" id="orange"]
+albedo_color = Color(0.95, 0.31, 0.075, 1)
+[sub_resource type="BoxMesh" id="tool"]
+material = SubResource("orange")
+size = Vector3(0.19, 0.14, 0.39)
+[sub_resource type="StandardMaterial3D" id="light"]
+albedo_color = Color(1, 0.94, 0.4, 1)
+[sub_resource type="BoxMesh" id="pulse"]
+material = SubResource("light")
+size = Vector3(0.25, 0.25, 0.16)
+[node name="Emitter" type="MeshInstance3D"]
+position = Vector3(0, 1.35, 0.29)
+cast_shadow = 0
+mesh = SubResource("tool")
+[node name="Pulse" type="MeshInstance3D" parent="."]
+scale = Vector3(0.32, 0.32, 0.32)
+position = Vector3(0, 0, 0.23)
+cast_shadow = 0
+mesh = SubResource("pulse")

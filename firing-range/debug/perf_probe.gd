@@ -217,6 +217,8 @@ func _process(delta: float) -> void:
 	var now: int = Time.get_ticks_usec()
 	var frame_usec: int = now - _last_ticks_usec
 	_last_ticks_usec = now
+	if frame_usec > 80000 and _elapsed >= WARMUP_SECONDS:
+		print("slow frame at %.2f s: %.2f ms, %d shots, %d impacts" % [_elapsed, float(frame_usec) / 1000.0, _shots, _hits])
 	_elapsed += delta
 
 	if _player != null:
@@ -327,6 +329,14 @@ func _report_and_quit() -> void:
 	if _stress != null:
 		print("stress props:    %d (awake throughout)" % int(_stress.call("get_prop_count")))
 		print("ragdoll parts:   %d min / %d max during measurement" % [_min_ragdoll_parts, _max_ragdoll_parts])
+	var practice := get_tree().get_first_node_in_group(&"bot_practice") as BotPractice
+	if practice != null:
+		var shots := 0
+		var thinks := 0
+		for bot: RangeBot in practice.bots:
+			shots += bot.shots_fired
+			thinks += bot.decisions
+		print("bots:            %d, %d decisions, %d bot shots, %d peak sight rays/tick" % [practice.bots.size(), thinks, shots, practice.peak_sight_queries])
 	get_tree().quit()
 
 
