@@ -4,6 +4,8 @@ A first-person shooter MVP set on a military-style firing range, built in Godot 
 
 ## Status
 
+**Milestone 17 implemented, owner play-test pending.** Choose **Bot Practice** and a difficulty from the main menu. See the [bot practice checklist](#bot-practice-play-test).
+
 **Milestone 16 implemented.** Select **Challenges** on the main menu to play one of four scored runs. Owner play-test pending. [Rules and play-test](#milestone-16--range-challenges).
 
 **Milestone 15.5 (bug fixes) implemented: aiming now works while moving, and the vest can start empty. Play-test pending.**
@@ -171,6 +173,7 @@ You can also open `project.godot` in the editor and press F5.
 | Incoming shield test round (shield ready only; non-scoring) | B |
 | Insert an armor plate (hold to chain plates; fire cancels) | 4 |
 | Debug: one incoming rifle round at you from a random bearing (non-scoring) | K |
+| Bot Practice: navigate, select difficulty, back | Arrows / Enter / Esc or D-pad / A / B |
 | FOV down / up | `[` / `]` |
 | Mouse sensitivity down / up | `-` / `=` |
 | Toggle debug overlay | F3 or `\` |
@@ -301,6 +304,8 @@ These go after `--` on the command line and are mainly for Movie Maker captures 
 | `--challenge=timed\|accuracy\|steel\|moving` | Start a challenge directly with the saved loadout |
 | `--incoming-fire` | Fires a non-scoring rifle round at the player every second from a random bearing (as the K key) |
 | `--incoming-interval=SECONDS` | Changes the `--incoming-fire` period |
+| `--bots=easy`, `--bots=normal`, `--bots=hard` | Open Bot Practice with the chosen difficulty |
+| `--bot-count=N` | Set the practice population (1–8, default 4) |
 | `--vulnerable` | Turns range invulnerability off for this run only, without saving it |
 
 For example, switch to the pistol, aim at the unarmored 25 m dummy, fire, and log the hit:
@@ -593,7 +598,7 @@ Disconnecting the active pad pauses the range and clears held/toggled actions.
 | Back | Reset range statistics | T |
 | D-pad Right | Quick retry during a challenge or at results | Y |
 | Start | Pause | Esc |
-| D-pad / left stick, A, B | Navigate, accept, back | Arrows, Enter, Esc |
+| D-pad / left stick, A, B | Navigate menus including Bot Practice, accept, back | Arrows, Enter, Esc |
 
 Settings includes controller X/Y rates, radial dead zone, linear/cubic ramp,
 controller invert Y, aim slowdown, rumble, hold/toggle ADS/crouch/sprint and
@@ -731,8 +736,8 @@ Tuning lives in `player/data/player_health_default.tres`; see DECISIONS.
    rumble. **Rumble and controller checks need a human with a real pad.**
 10. With everything firing, check the FPS readout holds 60.
 
-Bots do not exist yet (Milestone 17), so all enemy fire here comes from the
-debug probe. Stop here for the Milestone 15 play-test.
+These checks use the incoming-fire debug probe in free practice. Bot Practice
+is available separately from the main menu as of Milestone 17.
 
 
 ## Milestone 15.5 — bug fixes
@@ -796,3 +801,31 @@ counters. A retry or exit before completion discards the unfinished score.
 5. Navigate the picker, pause, results, retry and back with a physical pad.
    Record controller model and connection. **Hardware mapping, input feel
    and medal difficulty need an owner play-test.**
+
+## Milestone 17 — Bot Practice
+
+Select **Bot Practice** and **Easy**, **Normal**, or **Hard**. Four armored
+humanoids share the range with you, each moving around a blue-grey cover
+block. Their amber emitters pulse when they fire. Gunshots can attract their
+attention, while cover and leaving their field of view break visual contact.
+The existing range invulnerability setting applies. With it off, incoming
+rounds use your vest, health, death screen and respawn. Bot shots are excluded
+from your accuracy and hit confirmations. Downed bots ragdoll and return to
+their bays after three seconds.
+
+### Bot practice play-test
+
+1. Open Bot Practice with arrows / Enter, then use Esc to return. Repeat using
+   D-pad / A / B and start Normal. **Use a real pad to verify focus and feel.**
+2. Watch a bot walk its bay, fire and retreat behind its block. Move behind
+   cover and fire a shot. Check the change in attention and that shots stop
+   while the bot cannot see you. **Judge cue visibility and movement by eye.**
+3. During an invulnerable run, watch the incoming direction arcs while keeping
+   your own shots at zero. Turn off range invulnerability to check armor,
+   damage, plate insertion and respawn. Check blocking with the shield.
+4. Down a bot, watch its ragdoll, and check that it returns to its bay with
+   armor. Pause during movement and resume. Return to the menu and enter Play
+   or Challenges to verify the ordinary targets are back.
+5. Compare all three difficulties with your usual loadout. **The owner should
+   judge reaction time, firing cues, difficulty and any visible stutter.**
+   For the maximum population, run `godot -- --bots=hard --bot-count=8`.

@@ -2004,3 +2004,102 @@ per-target eligibility, independent persistent bests, controller retry,
 pause and firing-line eligibility. Headless main menu, free range and
 challenge boots completed cleanly. Physical controller validation, HUD
 readability during play, and medal tuning await the owner's play-test.
+
+## Milestone 17 — enemy bots
+
+Bot Practice is an opt-in range layout. The menu defaults to Normal and the
+session uses the Armory loadout and range invulnerability preference. Four
+bots replace the nine dummies and three steel plates. The optional second row
+takes the population to eight. No new gameplay binding is required.
+
+Each bot inherits TargetDummy's armor, six zones, ragdoll and restore timer.
+It starts with one plate. The Wayline Resource supplies its projectile, fire
+rate ceiling, magazine and empty reload duration. The session copies the
+projectile spec and marks bot shots ineligible for player statistics.
+ProjectileSystem handles the same hostile mask as the incoming-fire probe,
+so the player's vest and shield use the existing collision and damage paths.
+
+Each practice bay is a separate navigable island. The committed NavigationMesh
+was baked once from a 7 × 9 m floor and a 1.6 × 2 × 0.6 m obstacle. To rebuild,
+run Godot headless with `-s bots/bake_bay.gd` from the project directory.
+The mesh reserves 0.5 m of clearance. Each bot follows a baked path between
+authored points within its own bay, keeping its feet at floor height. Separate
+bays avoid agent-to-agent navigation work. Bot movement advances every physics
+tick. Decisions run on staggered six-tick slots, giving 10 Hz at 60 Hz physics
+and at most two visibility rays per tick for eight bots.
+
+### Tuning reference
+
+| Resource | Reaction / minimum shot interval | Initial miss radius | Settled radius |
+|---|---:|---:|---:|
+| Easy | 1.1 s | 2.6 m | 0.65 m |
+| Normal | 0.7 s | 1.5 m | 0.35 m |
+| Hard | 0.4 s | 1.0 m | 0.12 m |
+
+The seeded arcade miss pattern settles over two seconds of continuous sight.
+Sight uses a 120° cone within 45 scene metres, then checks occlusion. Player
+gunfire within 32 m turns the bot toward the sound. A fresh visual confirmation
+is required to fire. After an engagement the bot heads for its cover point,
+reloads when empty, and repositions. Each restored life starts at its spawn
+with the same seed, health, armor and magazine. A session seed plus slot index
+gives each bot a repeatable sequence given the same observations.
+
+### Performance on the Iris Plus 655
+
+Focused 1280×720 Compatibility window, two seconds of warm-up and ten
+seconds of measurement, Hard preset, eight bot slots, player firing.
+The mixed stress fixture drives eight props and repeatedly drops two bots
+through the ordinary damage path. The other six continue thinking and firing.
+This produced 12 awake ragdoll parts, 720 live decisions and 88 bot shots over
+the entire probe. The all-live fixture omits the forced knockdowns.
+
+| Workload | Cap | Average fps | 1% low fps | Worst frame ms | Frames >25 ms |
+|---|---|---:|---:|---:|---:|
+| Ordinary free range, stress comparison | 60 | 60.0 | 50.7 | 21.93 | 0 |
+| Initial bot cue, mixed | Off | 122.9 | 33.1 | 205.75 | 1 |
+| Initial bot cue, mixed | 60 | 58.8 | 13.8 | 211.00 | 7 |
+| Initial bot cue, all live | 60 | 59.0 | 17.6 | 208.21 | 1 |
+| Lit cue visible from spawn, mixed | 60 | 59.6 | 27.5 | 64.64 | 4 |
+| Lit cue visible from spawn, mixed repeat | 60 | 60.0 | 39.4 | 25.44 | 11 |
+| Lit cue visible from spawn, mixed | Off | 126.0 | 69.0 | 18.40 | 0 |
+| Lit cue, reduced transform updates, mixed | 60 | 60.0 | 55.0 | 18.53 | 0 |
+| Lit cue, reduced transform updates, mixed | Off | 107.1 | 34.2 | 71.62 | 5 |
+| Lit cue, reduced transform updates, all live | 60 | 60.0 | 38.7 | 27.12 | 10 |
+| Lit cue, reduced transform updates, all live repeat | 60 | 59.2 | 24.4 | 51.74 | 31 |
+| Final batched bodies, eight live | 60 | 60.0 | 42.6 | 24.65 | 0 |
+| Final batched bodies, mixed | 60 | 60.0 | 39.0 | 26.55 | 9 |
+| Final batched bodies, mixed repeat | 60 | 60.0 | 48.7 | 30.22 | 1 |
+| Final batched bodies, mixed | Off | 138.7 | 58.5 | 34.47 | 1 |
+
+The visible emitter tip grows briefly when a bot fires. The tip is rendered
+from spawn and casts no shadow. Body rotation updates on heading changes.
+A MultiMesh draws each upright humanoid from the existing six box shapes and
+colors. Individual damage zones and independently simulated ragdoll bodies
+keep their original shapes. These changes preserved the silhouette in the
+inspected Movie Maker frames. The 200 ms spike in the initial runs did not
+recur in the final samples. The measurements cannot isolate a single cause.
+
+The final eight-live run met the capped frame budget and the mixed run cleared
+90 fps uncapped. Both final mixed capped runs averaged 60.0 fps and exceeded
+the 25 ms limit on individual frames. The strict worst-case frame-time check
+therefore remains open. All accepted runs had 100% focus and zero dropped
+projectiles. One batched eight-live run with 67% focus was excluded. The
+eight-live run recorded 959 decisions, 115 bot shots and at most two sight
+rays per physics tick. The four-bot menu default is the lighter workload.
+
+### Verification and owner play-test
+
+The full GUT run passed **498/498 tests** (8,541 assertions, 306.781 s).
+After the final visual batching change, all eight bot tests passed again.
+Coverage includes seeded behavior, sight, cover occlusion, hearing, reloads,
+damage to player vitals through a pooled round, exclusion from player scoring,
+the bot cap and sight-query budget, navigation around a solid block, death
+and restoration, and opening practice using synthetic controller input.
+
+Headless menu and free-range boots exited cleanly. Returning from an active
+bot session to the menu left zero bots and exited cleanly. Forcing the engine
+to quit mid-practice can report live WAV playback objects at shutdown. The
+navigation bake reproduced the checked-in mesh byte for byte. The difficulty
+picker and practice scene were inspected in 720p captures. Difficulty, cue
+readability in motion, and physical controller feel await the numbered owner
+play-test in the README.
