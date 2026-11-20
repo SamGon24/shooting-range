@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://player/player_controller.gd" id="1_controller"]
 [ext_resource type="Resource" path="res://player/data/movement_default.tres" id="2_settings"]
@@ -15,6 +15,9 @@
 [ext_resource type="Resource" path="res://weapons/data/secondary_catalog.tres" id="11_secondaries"]
 [ext_resource type="Script" path="res://player/player_health.gd" id="12_health"]
 [ext_resource type="Script" path="res://player/plate_view.gd" id="13_plate_view"]
+[ext_resource type="Script" path="res://equipment/equipment_controller.gd" id="14_equipment"]
+[ext_resource type="Resource" path="res://equipment/data/shrike_frag.tres" id="15_frag"]
+[ext_resource type="Resource" path="res://equipment/data/glare_flash.tres" id="16_flash"]
 
 [node name="Player" type="CharacterBody3D" groups=["player"]]
 collision_layer = 2
@@ -64,3 +67,11 @@ controller = NodePath("..")
 script = ExtResource("12_health")
 player = NodePath("..")
 weapons = NodePath("../Weapons")
+
+[node name="Equipment" type="Node" parent="." node_paths=PackedStringArray("player", "weapons", "health")]
+script = ExtResource("14_equipment")
+player = NodePath("..")
+weapons = NodePath("../Weapons")
+health = NodePath("../Health")
+lethal = ExtResource("15_frag")
+tactical = ExtResource("16_flash")

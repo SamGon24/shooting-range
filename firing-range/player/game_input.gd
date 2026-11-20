@@ -3,6 +3,8 @@ extends Node
 signal device_changed
 signal controller_lost
 const BINDINGS_PATH: String = "user://bindings.cfg"
+## 2: LB / RB moved from previous / next weapon to the grenade slots.
+const BINDINGS_VERSION: int = 2
 var prompt_label: Label
 var menu_prompts: bool = false
 var disconnect_notice: String = ""
@@ -22,7 +24,7 @@ func _ready() -> void:
 		motion.axis = int(entry[1]) as JoyAxis
 		motion.axis_value = float(entry[2])
 		InputMap.action_add_event(entry[0], motion)
-	for entry: Array in [["jump",0],["crouch",1],["reload",2],["weapon_swap",3],["weapon_prev",9],["weapon_next",10],["sprint",7],["melee",8],["zero_cycle",11],["range_stats_reset",4],["apply_plate",12]]:
+	for entry: Array in [["jump",0],["crouch",1],["reload",2],["weapon_swap",3],["throw_tactical",9],["throw_lethal",10],["sprint",7],["melee",8],["zero_cycle",11],["range_stats_reset",4],["apply_plate",12]]:
 		var button := InputEventJoypadButton.new()
 		button.device = -1
 		button.button_index = int(entry[1]) as JoyButton
@@ -178,7 +180,7 @@ func rebind(action: StringName, event: InputEvent) -> String:
 
 func save_bindings(path: String = BINDINGS_PATH) -> Error:
 	var config := ConfigFile.new()
-	config.set_value("format", "version", 1)
+	config.set_value("format", "version", BINDINGS_VERSION)
 	for action: StringName in defaults:
 		if String(action).begins_with("ui_"):
 			continue
@@ -190,7 +192,8 @@ func save_bindings(path: String = BINDINGS_PATH) -> Error:
 
 func load_bindings(path: String = BINDINGS_PATH) -> void:
 	var config := ConfigFile.new()
-	if config.load(path) != OK or config.get_value("format", "version", 0) != 1:
+	var version: int = int(config.get_value("format", "version", 0)) if config.load(path) == OK else 0
+	if version < 1 or version > BINDINGS_VERSION:
 		return
 	for action: StringName in defaults:
 		if String(action).begins_with("ui_"):
@@ -206,13 +209,21 @@ func load_bindings(path: String = BINDINGS_PATH) -> void:
 		for data: Variant in stored:
 			if data is Dictionary:
 				var event: InputEvent = decode(data)
-				if event != null:
+				if event != null and not _retired(version, action, event):
 					events.append(event)
 		if events.is_empty():
 			continue
 		InputMap.action_erase_events(action)
 		for event: InputEvent in events:
 			InputMap.action_add_event(action, event)
+
+## Bindings an older file holds that a later default took over. Version 1
+## files kept LB / RB on previous / next weapon; they now throw grenades.
+static func _retired(version: int, action: StringName, event: InputEvent) -> bool:
+	if version >= 2 or not event is InputEventJoypadButton:
+		return false
+	var button: int = (event as InputEventJoypadButton).button_index
+	return (action == &"weapon_prev" and button == JOY_BUTTON_LEFT_SHOULDER) or (action == &"weapon_next" and button == JOY_BUTTON_RIGHT_SHOULDER)
 
 func prompt(action: StringName) -> String:
 	for event: InputEvent in InputMap.action_get_events(action):

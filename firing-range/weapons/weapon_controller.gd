@@ -62,6 +62,9 @@ var _guard: WeaponGuard
 ## Set while the hands are busy (plating, dead): the weapon goes away and
 ## stays away, and weapon input is ignored.
 var _stowed: bool = false
+## Set by equipment while a grenade is in hand: weapon input is ignored but
+## the weapon stays up.
+var hands_busy: bool = false
 
 
 func _ready() -> void:
@@ -301,7 +304,7 @@ func get_raise_blend(fraction: float = 1.0) -> float:
 ## Weapon input is ignored until the mouse is captured, so the click that
 ## grabs the mouse does not also fire a shot.
 func _controls_live() -> bool:
-	if _stowed:
+	if _stowed or hands_busy:
 		return false
 	if not player.mouse_look_enabled:
 		return true
@@ -428,6 +431,18 @@ func _on_logic_shell_inserted(ammo: int) -> void:
 ## requested meanwhile are kept and happen once unstowed.
 func set_stowed(value: bool) -> void:
 	_stowed = value
+
+
+## True when equipment may be used: the weapon isn't being put away and
+## input is live (not the click that captures the mouse).
+func hands_free() -> bool:
+	if _stowed:
+		return false
+	return not player.mouse_look_enabled or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+
+
+func get_guard_rid() -> RID:
+	return _guard.get_rid() if _guard != null else RID()
 
 
 ## True once a stow request has the weapon fully put away.

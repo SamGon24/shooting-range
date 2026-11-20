@@ -167,6 +167,8 @@ func get_torso_zone() -> PlayerHitZone:
 func request_plate() -> bool:
 	if plating or vitals.dead or not vitals.can_insert_plate():
 		return false
+	if weapons != null and weapons.hands_busy:
+		return false
 	plating = true
 	if weapons != null:
 		weapons.set_stowed(true)

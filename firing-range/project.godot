@@ -235,6 +235,16 @@ debug_incoming_fire={
 "events": [Object(InputEventKey,"physical_keycode":75)]
 }
 
+throw_lethal={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":71)]
+}
+
+throw_tactical={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":81)]
+}
+
 apply_plate={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"physical_keycode":52)]
