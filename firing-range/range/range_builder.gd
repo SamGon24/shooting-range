@@ -61,6 +61,7 @@ const WORLD_LAYER: int = 1
 @export_range(0, 8) var prop_count: int = 8
 
 var bot_practice: bool = false
+var show_distance_markers: bool = true
 var _geometry: Node3D
 var _grid_materials: Dictionary[Color, ShaderMaterial] = {}
 var _flat_materials: Dictionary[Color, StandardMaterial3D] = {}
@@ -74,7 +75,8 @@ func _ready() -> void:
 	_build_ground_and_walls()
 	_build_firing_line()
 	_build_lanes()
-	_build_distance_markers()
+	if show_distance_markers:
+		_build_distance_markers()
 	_build_movement_test_area()
 	_build_targets()
 	_build_props()

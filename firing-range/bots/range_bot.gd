@@ -4,6 +4,8 @@ extends TargetDummy
 const EMITTER := preload("res://bots/beacon.tscn")
 var _pulse: MeshInstance3D
 var _flash_left := 0.0
+var team := -1
+var stay_down := false
 var brain: BotBrain
 var bay: NavigationRegion3D
 var home: Vector3
@@ -30,6 +32,7 @@ func configure(region: NavigationRegion3D, level: BotDifficulty, equipment: Weap
 	_seed = bot_seed
 	_round = equipment.projectile.duplicate() as ProjectileSpec
 	_round.stats_eligible = false
+	_round.match_team = team
 	position = Vector3(2, 0, 1.5)
 	armor_plates = 1
 
@@ -67,7 +70,10 @@ func _batch_upright_meshes() -> void:
 		var pose: Transform3D = zones[i].transform * visual.transform
 		pose.basis = pose.basis * Basis.from_scale(box.size)
 		batch.set_instance_transform(i, pose)
-		batch.set_instance_color(i, (box.material as StandardMaterial3D).albedo_color)
+		var color: Color = (box.material as StandardMaterial3D).albedo_color
+		if team >= 0 and zones[i].zone == TargetSettings.Zone.TORSO:
+			color = Color(0.12, 0.58, 1.0) if team == 0 else Color(1.0, 0.34, 0.09)
+		batch.set_instance_color(i, color)
 		visual.hide()
 	var upright := MultiMeshInstance3D.new()
 	upright.multimesh = batch
@@ -78,8 +84,8 @@ func _reset_bot() -> void:
 	reset_physics_interpolation()
 	_previous_position = home
 	brain = BotBrain.new(_level, _equipment, _seed)
-	facing = Vector3.BACK
-	rotation.y = 0.0
+	facing = Vector3.FORWARD if team == 0 else Vector3.BACK
+	rotation.y = atan2(facing.x, facing.z)
 	_side = 1
 	heard = false
 	path.clear()
@@ -94,19 +100,40 @@ func hear(source: Vector3) -> void:
 		if not offset.is_zero_approx():
 			facing = offset.normalized()
 
-func decide(health: PlayerHealth, system: ProjectileSystem) -> void:
+func advance(delta: float) -> void:
+	if stay_down and state.dead:
+		return
+	super(delta)
+
+func receive_hit(hit: ProjectileHit, zone: TargetSettings.Zone) -> void:
+	if team >= 0 and hit.spec != null:
+		var source_team: int = 0 if hit.spec.stats_eligible else hit.spec.match_team
+		if source_team == team:
+			return
+	super(hit, zone)
+
+func round_spec() -> ProjectileSpec:
+	return _round
+
+func decide(health: PlayerHealth, system: ProjectileSystem, opponent: RangeBot = null) -> void:
 	if state.dead:
 		return
 	decisions += 1
 	var eye: Vector3 = global_position + Vector3.UP * 1.35
 	var target: Vector3 = health.get_torso_zone().global_position
+	var target_live: bool = team != 0 and not health.is_dead()
+	if opponent != null:
+		target = opponent.zones[1].global_position
+		target_live = not opponent.state.dead
 	var offset: Vector3 = target - eye
 	var seen := false
-	if not health.is_dead() and BotBrain.in_view(facing, offset):
+	if target_live and BotBrain.in_view(facing, offset):
 		_query.from = eye
 		_query.to = target
 		sight_queries += 1
-		seen = get_world_3d().direct_space_state.intersect_ray(_query).is_empty()
+		var obstruction: Dictionary = get_world_3d().direct_space_state.intersect_ray(_query)
+		var zone := obstruction.get("collider") as TargetHitZone
+		seen = obstruction.is_empty() or (zone != null and zone.dummy == opponent)
 	var previous: BotBrain.State = brain.state
 	var arrived: bool = waypoint >= path.size()
 	var shoot: bool = brain.think(seen, heard, arrived)
@@ -120,7 +147,8 @@ func decide(health: PlayerHealth, system: ProjectileSystem) -> void:
 		var miss: Vector2 = brain.aim_offset()
 		var direction: Vector3 = (offset + facing.cross(Vector3.UP) * miss.x + Vector3.UP * miss.y).normalized()
 		# Start just outside this dummy's zones. The projectile handles subsequent collisions.
-		if system.fire(eye + direction * 0.55, direction, _round, ProjectileSystem.HOSTILE_MASK) >= 0:
+		var mask: int = system.collision_mask if team == 0 else ProjectileSystem.HOSTILE_MASK
+		if system.fire(eye + direction * 0.55, direction, _round, mask) >= 0:
 			shots_fired += 1
 			_flash_left = 0.08
 			_pulse.scale = Vector3.ONE

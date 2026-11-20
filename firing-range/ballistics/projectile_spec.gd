@@ -8,6 +8,9 @@ extends Resource
 ## Enemy / training rounds may use the same physics without scoring shots.
 @export var stats_eligible: bool = true
 
+## Session-only team on a bot's private projectile copy.
+var match_team: int = -1
+
 enum WeaponClass { DEFAULT, SNIPER }
 
 ## Selects target multiplier rules independently of projectile damage.

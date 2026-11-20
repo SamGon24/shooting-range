@@ -45,6 +45,7 @@ var projectile_system: ProjectileSystem
 var _logics: Array[WeaponLogic] = []
 var _recoils: Array[RecoilLogic] = []
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var match_weapon_locked := false
 var _current: int = -1
 var _zero_angle: float = 0.0
 ## Slot the player asked to switch to, or -1.
@@ -193,7 +194,7 @@ func _physics_process(delta: float) -> void:
 ## Asks to switch to a loadout slot (0-based). The current weapon lowers
 ## first, then the new one raises.
 func request_switch(slot: int) -> void:
-	if slot < 0 or slot >= _logics.size():
+	if match_weapon_locked or slot < 0 or slot >= _logics.size():
 		return
 	_replacement = null
 	_replacement_slot = -1
@@ -450,6 +451,28 @@ func reset_for_respawn() -> void:
 		_announce_weapon()
 
 
+## Install a ladder stage from the in-memory inventory and lock manual switches.
+func equip_match_weapon(definition: WeaponData) -> void:
+	var slot := 0 if definition.role == WeaponTypes.Role.PRIMARY else 1
+	var runtime: WeaponRuntime = _inventory[definition]
+	match_weapon_locked = true
+	_pending = -1
+	_replacement = null
+	_replacement_slot = -1
+	_logics[_current].reset_for_respawn()
+	_builds[slot] = runtime.build
+	_logics[slot] = runtime.logic
+	_recoils[slot] = runtime.recoil
+	loadout[slot] = runtime.logic.data
+	_current = slot
+	runtime.logic.reset_for_respawn()
+	runtime.recoil.reset()
+	if not _stowed:
+		runtime.logic.equip_instantly()
+	clear_input_latches()
+	_announce_weapon()
+
+
 ## Menu activation must not carry a buffered click into resumed gameplay.
 func clear_input_latches() -> void:
 	_fire_latched = false
@@ -522,7 +545,7 @@ func request_secondary(definition: WeaponData) -> bool:
 
 
 func _request_replacement(definition: WeaponData, slot: int, choices: Array[WeaponData]) -> bool:
-	if slot >= loadout.size() or not _inventory.has(definition) or not choices.has(definition):
+	if match_weapon_locked or slot >= loadout.size() or not _inventory.has(definition) or not choices.has(definition):
 		return false
 	if definition == loadout[slot].definition():
 		request_switch(slot)
@@ -547,7 +570,7 @@ func get_requested_attachment(slot: WeaponTypes.Slot) -> AttachmentData:
 
 
 func request_attachment(slot: WeaponTypes.Slot, attachment: AttachmentData) -> bool:
-	if _current < 0 or not _builds[_current].can_attach(slot, attachment):
+	if match_weapon_locked or _current < 0 or not _builds[_current].can_attach(slot, attachment):
 		return false
 	if get_requested_attachment(slot) == attachment:
 		return true

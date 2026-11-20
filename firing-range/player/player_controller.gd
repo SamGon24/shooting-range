@@ -440,6 +440,8 @@ func _controller_look(delta: float, probe: bool = false) -> void:
 		var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 		var zone := hit.get("collider") as TargetHitZone
 		over_target = zone != null and zone.dummy != null and not zone.dummy.state.dead
+		if over_target and zone.dummy is RangeBot:
+			over_target = (zone.dummy as RangeBot).team != 0
 	var rotation_input: Vector2 = ControllerMath.look(stick, delta, Vector2(ViewSettings.stick_x, ViewSettings.stick_y), clampf(ViewSettings.stick_deadzone, 0.0, 0.95), ViewSettings.stick_dynamic, ViewSettings.stick_invert_y, look_sensitivity_scale, ViewSettings.aim_assist, over_target)
 	# Same manual-look recoil absorption as the mouse; assist only scales input.
 	var horizontal: Vector2 = RecoilLogic.absorb(recoil_yaw, rotation_input.x)
