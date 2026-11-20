@@ -221,3 +221,55 @@ func test_version_one_bindings_drop_the_bumpers_from_weapon_switching() -> void:
 		for event: InputEvent in entry[1]:
 			InputMap.action_add_event(entry[0], event)
 	DirAccess.remove_absolute(path)
+
+
+# --- Resupply crates ---
+
+
+func _crate(at: Vector3) -> ResupplyCrate:
+	var crate := ResupplyCrate.new()
+	crate.position = at
+	_world.add_child(crate)
+	return crate
+
+
+func test_crate_restocks_grenades_and_magazines_then_recharges() -> void:
+	var crate: ResupplyCrate = _crate(Vector3(6.0, 0.0, 0.0))
+	await wait_physics_frames(2)
+	await _tap(&"throw_lethal")
+	await wait_physics_frames(ceili(_equipment.lethal.recovery_seconds * 60.0) + 1)
+	await _tap(&"throw_tactical")
+	_weapons.get_current_logic().ammo = 3
+	_weapons.get_logic(1).ammo = 0
+	await wait_physics_frames(10)
+	assert_true(crate.is_ready(), "out of reach: not used")
+	_player.teleport(Vector3(6.0, 0.0, 1.0))
+	await wait_physics_frames(3)
+	assert_false(crate.is_ready(), "used on contact")
+	assert_true(_equipment.is_full(), "both grenade slots refilled")
+	assert_eq(_weapons.get_current_logic().ammo, _weapons.get_current_data().magazine_size)
+	assert_eq(_weapons.get_logic(1).ammo, _weapons.get_logic(1).data.magazine_size)
+	_weapons.get_current_logic().ammo = 1
+	await wait_physics_frames(30)
+	assert_eq(_weapons.get_current_logic().ammo, 1, "no second refill while recharging")
+	crate.recharge_left = 0.05
+	await wait_physics_frames(6)
+	assert_eq(_weapons.get_current_logic().ammo, _weapons.get_current_data().magazine_size, "ready again after the recharge")
+
+
+func test_crate_is_not_used_up_when_nothing_is_missing() -> void:
+	var crate: ResupplyCrate = _crate(Vector3(0.0, 0.0, -1.0))
+	watch_signals(crate)
+	await wait_physics_frames(10)
+	assert_true(crate.is_ready())
+	assert_signal_not_emitted(crate, "used")
+
+
+func test_crate_is_solid_to_bullets() -> void:
+	var crate: ResupplyCrate = _crate(Vector3(0.0, 0.0, -8.0))
+	await wait_physics_frames(3)
+	var hits: Array[Object] = []
+	_projectiles.projectile_hit.connect(func(hit: ProjectileHit) -> void: hits.append(hit.collider))
+	_projectiles.fire(Vector3(0.0, 0.25, 0.0), Vector3.FORWARD, (load("res://weapons/data/halberd_rifle.tres") as WeaponData).projectile)
+	await wait_physics_frames(3)
+	assert_eq(hits.front(), crate)

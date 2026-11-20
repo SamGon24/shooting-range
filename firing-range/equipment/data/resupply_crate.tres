@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ResupplyData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://equipment/resupply_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+reach_m = 1.5
+recharge_seconds = 30.0
+refill_equipment = true
+refill_magazines = true
+size_m = Vector3(0.9, 0.5, 0.6)

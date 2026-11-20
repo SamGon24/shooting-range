@@ -450,6 +450,17 @@ func is_stowed() -> bool:
 	return _stowed and _current >= 0 and _logics[_current].state == WeaponLogic.State.HOLSTERED
 
 
+## Tops up every carried magazine that isn't mid-reload, as an ammo crate
+## does. Returns true if any magazine was short.
+func refill_magazines() -> bool:
+	var changed: bool = false
+	for logic: WeaponLogic in _logics:
+		if logic.data.uses_ammo and logic.ammo < logic.data.magazine_size and not logic.is_reloading():
+			logic.ammo = logic.data.magazine_size
+			changed = true
+	return changed
+
+
 ## Refills every carried weapon, clears reloads and recoil, and raises the
 ## current weapon instantly.
 func reset_for_respawn() -> void:

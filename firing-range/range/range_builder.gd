@@ -57,6 +57,10 @@ const WORLD_LAYER: int = 1
 @export var walk_target_speed: float = 1.5
 @export var sprint_target_speed: float = 6.0
 
+@export_group("Resupply")
+## Ammo crate positions on the ground (x, z), behind the firing line.
+@export var resupply_positions: PackedVector2Array = PackedVector2Array([Vector2(-10.0, 4.0), Vector2(10.0, 4.0)])
+
 @export_group("Physics props")
 @export_range(0, 8) var prop_count: int = 8
 
@@ -80,6 +84,7 @@ func _ready() -> void:
 	_build_movement_test_area()
 	_build_targets()
 	_build_props()
+	_build_resupply()
 
 
 ## Total width of all lanes, metres.
@@ -423,6 +428,14 @@ func _flat_material(color: Color) -> StandardMaterial3D:
 	material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	_flat_materials[color] = material
 	return material
+
+
+func _build_resupply() -> void:
+	for spot: Vector2 in resupply_positions:
+		var crate := ResupplyCrate.new()
+		crate.name = "ResupplyCrate"
+		crate.position = Vector3(spot.x, 0.0, spot.y)
+		_geometry.add_child(crate, true)
 
 
 func _build_props() -> void:
