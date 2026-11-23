@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="ProgressionRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://progression/progression_rules.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+kill_xp = 100
+headshot_bonus_xp = 50
+dummy_kill_xp = 10
+challenge_xp = 100
+medal_bonus_xp = Dictionary[String, int]({
+"Bronze": 100,
+"Gold": 400,
+"Silver": 200
+})
+level_xp = PackedInt32Array(0, 400, 1000, 2000, 3500)
+unlock_levels = Dictionary[StringName, int]({
+&"compact_cap": 1,
+&"ported": 2,
+&"baffle": 4,
+&"short_barrel": 1,
+&"long_barrel": 3,
+&"heavy_barrel": 5,
+&"iron": 1,
+&"red_dot": 1,
+&"scope_2x": 2,
+&"hybrid_35x": 3,
+&"scope_4x": 4,
+&"scope_8x": 5,
+&"light_stock": 1,
+&"balanced_stock": 2,
+&"brace": 4,
+&"quick_mag": 1,
+&"extended_mag": 3,
+&"drum": 5
+})
