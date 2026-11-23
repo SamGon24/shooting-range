@@ -4,6 +4,8 @@ A first-person shooter MVP set on a military-style firing range, built in Godot 
 
 ## Status
 
+**Milestone 21 implemented, owner play-test pending.** Weapons earn XP and level up from 1 to 5, unlocking attachments. **Attachments in your saved loadout that your weapons haven't unlocked yet are left off in play**; turn on **Unlock all** in the Armory to keep testing with everything. [Progression and play-test](#milestone-21--progression)
+
 **Milestone 20 implemented, owner play-test pending.** Jump at a ledge to mantle onto it; lean with Q / E (or LS while aiming on a controller). **The flash grenade moved from Q to F.** Prone was considered and left out (see the milestone section). [Movement and play-test](#milestone-20--movement-depth)
 
 **Milestone 19 implemented, owner play-test pending.** Frag (G / RB) and flash (F / LB) grenades, with ammo resupply crates in the range and arenas. **The controller bumpers now throw grenades; Y swaps weapons.** [Equipment and play-test](#milestone-19--equipment)
@@ -322,6 +324,7 @@ These go after `--` on the command line and are mainly for Movie Maker captures 
 | `--mode=survival`, `--mode=teams`, `--mode=gun_game` | Start a match directly |
 | `--scoreboard` | Start a match with the detailed scoreboard open |
 | `--vulnerable` | Turns range invulnerability off for this run only, without saving it |
+| `--unlock-all` | Treats every attachment as unlocked for this run, without saving it |
 
 For example, switch to the pistol, aim at the unarmored 25 m dummy, fire, and log the hit:
 
@@ -339,6 +342,7 @@ For Movie Maker captures, add `--always-on-top`. macOS throttles a Godot window 
 | Player health, plates, hit-zone multipliers, regeneration, plate insert time, respawn delay | `player/data/player_health_default.tres` (fields in `player/player_health_settings.gd`) |
 | Grenades: carry count, throw speed, fuse, cooking, bounce, blast or flash | `equipment/data/shrike_frag.tres`, `equipment/data/glare_flash.tres` (fields in `equipment/equipment_data.gd` and `equipment/flash_data.gd`) |
 | Ammo crates: reach, recharge, what they refill | `equipment/data/resupply_crate.tres` (fields in `equipment/resupply_data.gd`) |
+| XP awards, weapon level thresholds, attachment unlock levels | `progression/data/progression_rules.tres` (fields in `progression/progression_rules.gd`) |
 | Camera feel: head bob, landing dip, slide tilt, FOV kick | Exported properties on the `CameraFeel` node in `player/player.tscn` |
 | Settings: FOV, sensitivity, ADS multiplier, invert Y, bob / FOV-kick scales, volume and FPS | Defaults in `player/view_settings.gd`; the player's changes are saved to `user://settings.cfg` |
 | Weapon stats: sight zero distance and height, fire rate, magazine, reload times, recoil pattern and recovery, spread and bloom, ADS time, FOV and sensitivity, bolt cycle, raise and lower times, viewmodel poses and kick | `weapons/data/halberd_rifle.tres` and `weapons/data/longwatch_sniper.tres` (fields documented in `weapons/weapon_data.gd`) |
@@ -982,3 +986,58 @@ slide value is the same, and a test freezes them.
    that LS still sprints when not aiming. **Needs a human with a real pad.**
 9. **Judge by feel:** climb speed, how far the lean goes and the camera tilt.
    These are tuning calls for the owner.
+
+
+## Milestone 21 — Progression
+
+Each weapon earns its own XP and goes from level 1 to level 5. Progress saves
+to `user://progress.cfg` as soon as you earn it.
+
+| You do | XP | Goes to |
+|---|---|---|
+| Eliminate a bot (Bot Practice or a match) | 100, +50 for a headshot | The weapon that fired the killing shot |
+| Down a range dummy | 10 | The weapon that fired the killing shot |
+| Finish a challenge | 100, +100 bronze / +200 silver / +400 gold | The weapon you fired most in that run |
+
+Grenade kills, bot rounds and debug rounds earn nothing. Level thresholds are
+400, 1,000, 2,000 and 3,500 XP for levels 2–5.
+
+| Level | Unlocks |
+|---|---|
+| 1 | Compact cap, Short barrel, Iron sights, Red dot, Light stock, Quick magazine |
+| 2 | Ported brake, 2x scope, Balanced stock |
+| 3 | Long barrel, 3.5x hybrid, Extended magazine |
+| 4 | Baffle brake, 4x scope, Braced stock |
+| 5 | Heavy barrel, 8x scope, Drum magazine |
+
+- **HUD:** XP gains show at the right (`+100 XP  HALBERD R-5 · Elimination`), and
+  a level-up names what it unlocked. Challenge results show the XP earned.
+- **Armory:** the selected weapon shows its level and XP to the next level.
+  Locked attachments are listed but greyed out with their level. A locked
+  attachment already in your saved loadout stays saved and shows as fitted;
+  it's left off in play until that weapon reaches its level. The stats and
+  preview still show the saved build, locked parts included.
+- **Unlock all (testing):** a toggle in the Armory, saved in the progress file.
+  `--unlock-all` does the same for one run without saving. The F5–F10 debug
+  keys skip locked attachments.
+- Perf probe runs earn no XP and keep every attachment available.
+
+### Progression play-test
+
+1. Open the Armory: each weapon shows Level 1 and 0 XP, and most attachments
+   are greyed out with a level. Your saved loadout's locked parts show the note
+   under the panels.
+2. In the range, down a few dummies: `+10 XP` appears each time, crediting the
+   weapon you used. Switch weapons and check XP goes to the one that fired.
+3. In Bot Practice, eliminate bots, including a headshot (`+150`). Keep going
+   until a weapon reaches level 2 and check the level-up line names Ported
+   brake, 2x scope and Balanced stock.
+4. Back in the Armory, the new attachments are available for that weapon only.
+5. Finish a challenge and check the results screen shows the XP and weapon.
+6. Turn on **Unlock all**: everything becomes available, including in play.
+   Turn it off again.
+7. Quit and restart: levels and XP are kept.
+8. **With a controller:** reach the Unlock all toggle and the greyed-out items
+   in the Armory with the D-pad. **Needs a human with a real pad.**
+9. **Judge by feel:** how fast weapons level and whether the unlock order makes
+   sense. These are tuning calls for the owner.

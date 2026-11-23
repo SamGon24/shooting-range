@@ -2494,3 +2494,119 @@ sphere cast while leaning, plus up to two rays and a shape query on mantle
 attempts. There is no new rendering. The probe should be repeated with the
 window in front:
 `godot --always-on-top -- --mode=teams --scoreboard --perf-probe --perf-fire --perf-stress --perf-grenades`
+
+
+## Milestone 21: progression
+
+### What earns XP
+
+XP is per weapon, matching the spec's "weapon levels that unlock attachments".
+`ProgressionSession`, a node in the range scene, listens to every target's
+existing `damaged` signal and acts only on the hit that downs it, which fires
+once per life. A kill counts only for the player's own scoring shots, using
+the same shot-ID rule as the range stats (`ProjectileSystem.is_scoring_shot`).
+Bot rounds, the debug probes and every other non-scoring shot are excluded.
+Allied bots can't be damaged by the player, so they can't be farmed.
+`WeaponController.definition_for_spec` maps the hit's projectile to the carried
+weapon that fired it. A grenade's splash spec matches no weapon, so grenade
+kills credit no weapon.
+
+Range dummies earn 10 XP rather than nothing, so range practice counts a
+little. They respawn every 3 s, so 100 XP for them would make levelling a
+matter of standing at the 25 m lane. Challenge XP goes to the weapon that
+fired most during the run (counted from `shot_fired`), falling back to the one
+in hand. It's awarded synchronously when the challenge finishes, so the
+results screen can show it before the scene changes.
+
+### Levels and unlocks
+
+All numbers live in `progression/data/progression_rules.tres`:
+
+| Award | XP |
+|---|---|
+| Bot elimination / headshot bonus | 100 / +50 |
+| Range dummy | 10 |
+| Challenge / bronze / silver / gold | 100 / +100 / +200 / +400 |
+
+Levels 2–5 start at 400, 1,000, 2,000 and 3,500 total XP. At these values a
+weapon reaches level 2 after four bot kills and level 5 after about 35. Every
+slot has at least one level-1 attachment, every level unlocks something, and
+every catalog attachment has an authored level (all tested). The unlock order
+gives the plainest option in each slot first and the most specialised last.
+Only the second-slot red dot is free besides iron sights, so every weapon
+starts with a usable optic.
+
+### The save file
+
+`ProgressStore` writes `user://progress.cfg` (format version 1): `[xp]` maps a
+weapon's resource path to an integer, and `[options] unlock_all` is a bool.
+Paths are only compared with authored definitions, never loaded, following the
+loadout file's rule. Unknown versions and non-integer values are ignored. XP is
+saved immediately: one award plus save measured 0.14 ms median and 0.61 ms
+worst over 200 runs on the target machine, so it's safe on the main thread
+mid-match.
+
+Two process-wide overrides exist: the default path, which the GUT hook points
+at a throwaway file it clears, and a forced unlock-all (from `--unlock-all`,
+the test hook). They're held in Engine metadata, not `static var`. A first
+version used static variables, and the engine then reported 122 resources
+still in use at exit, because a script with static state outlives the scene
+and keeps its preloaded rules alive.
+
+### Locks in play and the Armory
+
+`WeaponController.unlock_check` is an optional callable that the session
+installs. With it, `request_attachment` refuses locked attachments, which
+covers the F5–F10 debug cycling (it skips to the next unlocked option and
+still ends on None). Starting a run passes the saved builds through
+`ProgressStore.sanitized`, which leaves locked attachments off. The loadout
+file is never rewritten, so a locked choice comes back once unlocked, and a
+level-up mid-run unlocks immediately. Tests and the perf probe don't install
+the check, so fixed workloads keep every attachment.
+
+The Armory shows level and XP, greys out locked items with their level,
+refuses them, and shows a note when the saved build includes one. The stats
+and preview still show the saved build, locked parts included. That keeps the
+loadout editor honest about what is saved, but it differs from what you play
+with until the parts unlock; flagged for the play-test. The unlock-all toggle
+saves at once, independent of Save & Back.
+
+**Existing loadouts are affected.** The owner's saved Rill SMG build uses three
+attachments that start locked (Baffle brake, Heavy barrel, Extended magazine).
+They show as locked and are left off in play until unlocked, or until Unlock
+all is on. This is the intended consequence of levels gating attachments, and
+it's called out in the README status.
+
+### Milestone 21 verification
+
+**568/568 GUT tests**, with clean headless boots of the range and the Armory.
+New tests cover:
+- level maths
+- the unlock table's coverage
+- medal bonus names
+- per-weapon XP and its save round trip
+- XP from a fitted build counting for its base weapon
+- newly unlocked reporting
+- unlock-all saved versus forced
+- sanitized builds
+- bad files ignored
+- dummy kills credited once to the firing weapon
+- bot kills and headshots
+- non-scoring and grenade kills earning nothing
+- level-up toasts
+- challenge XP to the most-used weapon
+- probe runs awarding nothing
+- locks refusing attachments in play until levelled
+- debug cycling skipping locks
+- launch builds stripping locked parts but keeping the loadout
+- the Armory's level text, locked items, refusal and unlock-all
+
+A full suite run writes only `test_progress.cfg`; the player's progress file
+is never created by tests. A Movie Maker frame of the Armory shows the level
+line, greyed and labelled locked attachments, the locked-build note and the
+toggle.
+
+No rendering or per-frame work was added, so the worst-case probe was not
+repeated: probe runs deliberately award no XP, so it couldn't exercise the
+only new cost, the per-award save, which was timed directly above. The
+Milestone 20 probe is still pending a focused run.
