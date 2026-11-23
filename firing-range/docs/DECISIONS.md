@@ -2533,8 +2533,8 @@ weapon reaches level 2 after four bot kills and level 5 after about 35. Every
 slot has at least one level-1 attachment, every level unlocks something, and
 every catalog attachment has an authored level (all tested). The unlock order
 gives the plainest option in each slot first and the most specialised last.
-Only the second-slot red dot is free besides iron sights, so every weapon
-starts with a usable optic.
+In the optic slot both iron sights and the red dot are free from level 1, so
+every weapon starts with a usable optic.
 
 ### The save file
 
