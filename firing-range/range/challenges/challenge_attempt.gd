@@ -6,6 +6,9 @@ var remaining: float
 var shots: int = 0
 var hits: int = 0
 var done: bool = false
+## XP this run earned and the weapon it went to, set when it finishes.
+var xp_award: int = 0
+var xp_weapon: String = ""
 var _live: Dictionary[int, bool] = {}
 
 func _init(selected: ChallengeRule) -> void:

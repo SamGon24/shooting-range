@@ -43,6 +43,8 @@ func _ready() -> void:
 		var best: int = scores.best(rule.id)
 		if best >= 0:
 			rows.add_child(MenuStyle.label("Personal best   " + rule.score_text(best)))
+		if result.xp_award > 0:
+			rows.add_child(MenuStyle.label("+%d XP   %s" % [result.xp_award, result.xp_weapon], 18, MenuStyle.ACCENT))
 		if save_error != OK:
 			rows.add_child(MenuStyle.label("Could not save this result."))
 		var retry: Button = MenuStyle.button("Retry", selected.emit.bind(rule))

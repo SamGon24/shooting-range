@@ -505,6 +505,18 @@ func clear_input_latches() -> void:
 	_reload_latched = false
 
 
+## The authored weapon that fired `spec`, matching it against every built
+## weapon this controller carries or has cached; null for anything else
+## (grenades, bots, debug rounds).
+func definition_for_spec(spec: ProjectileSpec) -> WeaponData:
+	if spec == null:
+		return null
+	for definition: WeaponData in _inventory:
+		if _inventory[definition].logic.data.projectile == spec:
+			return definition
+	return null
+
+
 func get_definitions() -> Array[WeaponData]:
 	if not _logics.is_empty():
 		var active: Array[WeaponData] = []

@@ -189,6 +189,10 @@ func play(rule: ChallengeRule = null, level: BotDifficulty = null, run: MatchSta
 		overlay.player = range_scene.weapon_controller.player
 		overlay.projectiles = get_tree().get_first_node_in_group(ProjectileSystem.GROUP) as ProjectileSystem
 		overlay.attempt = ChallengeAttempt.new(rule)
+		var session := get_tree().get_first_node_in_group(ProgressionSession.GROUP) as ProgressionSession
+		if session != null:
+			# Synchronous, so the XP is on the attempt before the results show.
+			overlay.completed.connect(session.award_challenge)
 		overlay.completed.connect(show_challenges.call_deferred)
 		overlay.retry_requested.connect(play.bind(rule).call_deferred)
 		range_scene.add_child(overlay)

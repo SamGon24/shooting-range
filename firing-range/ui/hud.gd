@@ -17,6 +17,8 @@ var damage_indicator: DamageIndicator
 var death_screen: DeathScreen
 var equipment_view: EquipmentView
 var flash_overlay: FlashOverlay
+var xp_toast: XpToast
+var _xp_bound: bool = false
 var _health: PlayerHealth
 var _stats_dirty: bool = false
 var _stats_elapsed: float = 0.0
@@ -59,6 +61,9 @@ func _ready() -> void:
 	flash_overlay = FlashOverlay.new()
 	flash_overlay.name = "FlashOverlay"
 	add_child(flash_overlay)
+	xp_toast = XpToast.new()
+	xp_toast.name = "XpToast"
+	add_child(xp_toast)
 	ViewSettings.changed.connect(_refresh_preferences)
 	_refresh_preferences()
 	feedback.feedback.connect(feedback_view.show_feedback)
@@ -175,6 +180,11 @@ func _bind_from_tree() -> void:
 		var health := get_tree().get_first_node_in_group(PlayerHealth.GROUP) as PlayerHealth
 		if health != null:
 			bind_health(health)
+	if not _xp_bound:
+		var session := get_tree().get_first_node_in_group(ProgressionSession.GROUP) as ProgressionSession
+		if session != null:
+			xp_toast.bind(session)
+			_xp_bound = true
 	if equipment_view.equipment == null:
 		var equipment := get_tree().get_first_node_in_group(EquipmentController.GROUP) as EquipmentController
 		if equipment != null:

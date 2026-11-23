@@ -139,3 +139,144 @@ func test_bad_or_foreign_files_are_ignored() -> void:
 	file.set_value("xp", RIFLE.resource_path, "lots")
 	file.save(PATH)
 	assert_eq(ProgressStore.new(PATH).xp(RIFLE), 0, "non-integer XP")
+
+
+# --- Earning XP in play ---
+
+
+const RANGE: PackedScene = preload("res://range/range.tscn")
+
+
+func _range() -> Array:
+	var scene := RANGE.instantiate() as RangeBuilder
+	add_child_autoqfree(scene)
+	await wait_physics_frames(4)
+	var session := get_tree().get_first_node_in_group(ProgressionSession.GROUP) as ProgressionSession
+	session.store = ProgressStore.new(PATH)
+	var weapons := get_tree().get_first_node_in_group(WeaponController.GROUP) as WeaponController
+	var system := get_tree().get_first_node_in_group(ProjectileSystem.GROUP) as ProjectileSystem
+	return [scene, session, weapons, system]
+
+
+## A killing hit from the player's current weapon (an open scoring shot).
+func _player_kill(target: TargetDummy, weapons: WeaponController, system: ProjectileSystem, zone: TargetSettings.Zone) -> void:
+	var shot: int = system.begin_damage_event(true)
+	var hit := ProjectileHit.new()
+	hit.shot_id = shot
+	hit.spec = weapons.get_current_data().projectile
+	hit.damage = 5000.0
+	target.receive_hit(hit, zone)
+	system.end_damage_event(shot)
+
+
+func test_dummy_kills_credit_the_weapon_that_fired() -> void:
+	var parts: Array = await _range()
+	var session: ProgressionSession = parts[1]
+	var weapons: WeaponController = parts[2]
+	var system: ProjectileSystem = parts[3]
+	var awards: Array[int] = []
+	session.xp_awarded.connect(func(_d: WeaponData, amount: int, _r: String) -> void: awards.append(amount))
+	var dummy := get_tree().get_first_node_in_group(&"target_dummy") as TargetDummy
+	_player_kill(dummy, weapons, system, TargetSettings.Zone.TORSO)
+	assert_eq(awards, [_rules.dummy_kill_xp] as Array[int])
+	assert_eq(session.store.xp(weapons.get_current_data().definition()), _rules.dummy_kill_xp)
+	assert_eq(ProgressStore.new(PATH).xp(weapons.get_current_data().definition()), _rules.dummy_kill_xp, "saved at once")
+	var extra := ProjectileHit.new()
+	extra.shot_id = system.begin_damage_event(true)
+	extra.spec = weapons.get_current_data().projectile
+	extra.damage = 50.0
+	dummy.receive_hit(extra, TargetSettings.Zone.TORSO)
+	assert_eq(awards.size(), 1, "a down target can't be killed twice")
+
+
+func test_non_player_and_weaponless_kills_earn_nothing() -> void:
+	var parts: Array = await _range()
+	var session: ProgressionSession = parts[1]
+	var system: ProjectileSystem = parts[3]
+	var awards: Array[int] = []
+	session.xp_awarded.connect(func(_d: WeaponData, amount: int, _r: String) -> void: awards.append(amount))
+	var dummies: Array[Node] = get_tree().get_nodes_in_group(&"target_dummy")
+	var bot_round := ProjectileHit.new()
+	bot_round.shot_id = system.begin_damage_event(false)
+	bot_round.spec = (load("res://weapons/data/wayline_pistol.tres") as WeaponData).projectile.duplicate() as ProjectileSpec
+	bot_round.damage = 5000.0
+	(dummies[0] as TargetDummy).receive_hit(bot_round, TargetSettings.Zone.TORSO)
+	var frag := ProjectileHit.new()
+	frag.shot_id = system.begin_damage_event(true)
+	frag.spec = ProjectileSpec.new()
+	frag.damage = 5000.0
+	(dummies[1] as TargetDummy).receive_hit(frag, TargetSettings.Zone.TORSO)
+	assert_eq(awards.size(), 0, "non-scoring rounds and grenade splash credit no weapon")
+
+
+func test_bot_eliminations_and_headshots() -> void:
+	var parts: Array = await _range()
+	var scene: RangeBuilder = parts[0]
+	var session: ProgressionSession = parts[1]
+	var weapons: WeaponController = parts[2]
+	var system: ProjectileSystem = parts[3]
+	var practice := BotPractice.new()
+	practice.requested_count = 2
+	scene.add_child(practice)
+	practice.set_physics_process(false)
+	await wait_physics_frames(3)
+	var awards: Array[int] = []
+	session.xp_awarded.connect(func(_d: WeaponData, amount: int, _r: String) -> void: awards.append(amount))
+	_player_kill(practice.bots[0], weapons, system, TargetSettings.Zone.TORSO)
+	_player_kill(practice.bots[1], weapons, system, TargetSettings.Zone.HEAD)
+	assert_eq(awards, [_rules.kill_xp, _rules.kill_xp + _rules.headshot_bonus_xp] as Array[int])
+
+
+func test_level_up_reports_new_unlocks() -> void:
+	var parts: Array = await _range()
+	var session: ProgressionSession = parts[1]
+	var weapons: WeaponController = parts[2]
+	var levels: Array[int] = []
+	var unlocked: Array[AttachmentData] = []
+	session.leveled_up.connect(func(_d: WeaponData, level: int, list: Array[AttachmentData]) -> void:
+		levels.append(level)
+		unlocked.append_array(list))
+	var definition: WeaponData = weapons.get_current_data().definition()
+	session.award(definition, 399, "test")
+	assert_eq(levels.size(), 0)
+	session.award(definition, 1, "test")
+	assert_eq(levels, [2] as Array[int])
+	assert_true(unlocked.has(preload("res://weapons/attachments/data/ported.tres")), "a level 2 unlock")
+	var hud := scene_hud(parts[0])
+	await wait_process_frames(2)
+	assert_string_contains(" ".join(hud.xp_toast.get_lines()), "LEVEL 2")
+
+
+func scene_hud(scene: Node) -> Hud:
+	return scene.get_node("Hud") as Hud
+
+
+func test_challenge_xp_goes_to_the_most_used_weapon_with_the_medal_bonus() -> void:
+	var parts: Array = await _range()
+	var session: ProgressionSession = parts[1]
+	var weapons: WeaponController = parts[2]
+	var primary: WeaponData = weapons.get_logic(0).data
+	var secondary: WeaponData = weapons.get_logic(1).data
+	for _shot: int in 3:
+		weapons.shot_fired.emit(secondary)
+	weapons.shot_fired.emit(primary)
+	var rule := ChallengeRule.new()
+	rule.medals = Vector3i(1, 2, 3)
+	rule.shots_allowed = 0
+	var attempt := ChallengeAttempt.new(rule)
+	attempt.hits = 2
+	session.award_challenge(attempt)
+	var expected: int = _rules.challenge_xp + _rules.medal_bonus("Silver")
+	assert_eq(attempt.xp_award, expected)
+	assert_eq(attempt.xp_weapon, secondary.definition().display_name)
+	assert_eq(session.store.xp(secondary.definition()), expected)
+	assert_eq(session.store.xp(primary.definition()), 0)
+
+
+func test_perf_probe_runs_award_nothing() -> void:
+	var parts: Array = await _range()
+	var session: ProgressionSession = parts[1]
+	var weapons: WeaponController = parts[2]
+	session.awarding = false
+	session.award(weapons.get_current_data().definition(), 500, "test")
+	assert_eq(session.store.xp(weapons.get_current_data().definition()), 0)
