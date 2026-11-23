@@ -84,6 +84,22 @@ func _ready() -> void:
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(view)
 	_bind.call_deferred()
+	_warm_up()
+
+
+## Pays the grenade mesh's first-draw cost at load, as ParticleWarmup does.
+func _warm_up() -> void:
+	if not ParticleWarmup.is_needed():
+		return
+	await ParticleWarmup.settle(self)
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera == null or _active[0] == 1:
+		return
+	_batch.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * ParticleWarmup.TINY_SCALE), camera.global_position - camera.global_basis.z * 2.0))
+	for _frame: int in ParticleWarmup.SETTLE_FRAMES:
+		await get_tree().process_frame
+	if _active[0] == 0:
+		_batch.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 
 
 func _bind() -> void:

@@ -61,6 +61,34 @@ func _ready() -> void:
 		_sounds.append(voice)
 	set_process(false)
 	_bind.call_deferred()
+	_warm_up()
+
+
+## The first draw of the blast flash (and rocket) materials stalled about
+## 300 ms on the target GPU, at the first grenade or rocket of a session.
+## Draw one invisible instance of each in front of the camera after load.
+func _warm_up() -> void:
+	if not ParticleWarmup.is_needed():
+		return
+	await ParticleWarmup.settle(self)
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var anchor := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * ParticleWarmup.TINY_SCALE), camera.global_position - camera.global_basis.z * 2.0)
+	var batches: Array[MultiMesh] = [_flashes]
+	if _rockets != null:
+		batches.append(_rockets)
+	for batch: MultiMesh in batches:
+		batch.set_instance_transform(0, anchor)
+		if batch.use_colors:
+			batch.set_instance_color(0, Color(1.0, 1.0, 1.0, 0.01))
+		batch.visible_instance_count = maxi(batch.visible_instance_count, 1)
+	for _frame: int in ParticleWarmup.SETTLE_FRAMES:
+		await get_tree().process_frame
+	if _flash_count == 0:
+		_flashes.visible_instance_count = 0
+	if _rockets != null and _rocket_count == 0:
+		_rockets.visible_instance_count = 0
 
 
 func _bind() -> void:
