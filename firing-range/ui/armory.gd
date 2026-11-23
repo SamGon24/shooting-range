@@ -3,7 +3,14 @@ extends Control
 signal saved(config: LoadoutConfig)
 signal cancelled
 
+const DEFAULT_NOTE: String = "Choose a weapon and attachments. Save applies the loadout."
+const LOCKED_NOTE: String = "Locked attachments stay in the saved loadout but are left off in play until this weapon reaches their level."
+
 var config: LoadoutConfig
+## Weapon levels and unlocks. Created on open unless a caller supplies one.
+var progress: ProgressStore
+var unlock_all_toggle: CheckButton
+var _level_label: Label
 var save_path: String = LoadoutConfig.SAVE_PATH
 var draft: LoadoutConfig
 var role: WeaponTypes.Role = WeaponTypes.Role.PRIMARY
@@ -24,6 +31,8 @@ var _loadout_label: Label
 
 
 func _ready() -> void:
+	if progress == null:
+		progress = ProgressStore.new()
 	draft = config.copy()
 	var margin: MarginContainer = MenuStyle.backdrop(self)
 	for type: String in ["Button", "OptionButton"]:
@@ -58,6 +67,8 @@ func _ready() -> void:
 	weapon_picker = OptionButton.new()
 	weapon_picker.item_selected.connect(_weapon_selected)
 	choices.add_child(weapon_picker)
+	_level_label = MenuStyle.label("", 13, MenuStyle.ACCENT)
+	choices.add_child(_level_label)
 	choices.add_child(HSeparator.new())
 	for slot: int in WeaponTypes.SLOT_NAMES.size():
 		choices.add_child(MenuStyle.label(WeaponTypes.SLOT_NAMES[slot], 14, MenuStyle.MUTED))
@@ -65,6 +76,12 @@ func _ready() -> void:
 		picker.item_selected.connect(_attachment_selected.bind(slot))
 		choices.add_child(picker)
 		attachment_pickers.append(picker)
+	unlock_all_toggle = CheckButton.new()
+	unlock_all_toggle.text = "Unlock all attachments (testing)"
+	unlock_all_toggle.add_theme_font_size_override("font_size", 13)
+	unlock_all_toggle.button_pressed = progress.unlock_all()
+	unlock_all_toggle.toggled.connect(set_unlock_all)
+	choices.add_child(unlock_all_toggle)
 	var middle := VBoxContainer.new()
 	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	columns.add_child(middle)
@@ -95,7 +112,7 @@ func _ready() -> void:
 	_stats.add_theme_constant_override("v_separation", 8)
 	_stat_scroll.add_child(_stats)
 	stats_column.add_child(MenuStyle.label("Focus stats: Left/Right scrolls", 12, MenuStyle.MUTED))
-	_status = MenuStyle.label("Choose a weapon and attachments. Save applies the loadout.", 14, MenuStyle.MUTED)
+	_status = MenuStyle.label(DEFAULT_NOTE, 14, MenuStyle.MUTED)
 	rows.add_child(_status)
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 16)
@@ -123,10 +140,29 @@ func select_weapon(definition: WeaponData) -> bool:
 
 
 func set_attachment(slot: WeaponTypes.Slot, attachment: AttachmentData) -> bool:
+	if attachment != null and not progress.is_unlocked(draft.selection(role), attachment):
+		return false
 	if not draft.set_attachment(draft.selection(role), slot, attachment):
 		return false
 	refresh()
 	return true
+
+
+## Saved in the progress file at once, independent of Save & Back.
+func set_unlock_all(value: bool) -> void:
+	progress.set_unlock_all(value)
+	refresh()
+
+
+## The weapon's level line, e.g. "Level 2   ·   450 XP   ·   550 to level 3".
+func level_text(definition: WeaponData) -> String:
+	var level: int = progress.level(definition)
+	var text: String = "Level %d   ·   %d XP" % [level, progress.xp(definition)]
+	if level < progress.rules.max_level():
+		text += "   ·   %d to level %d" % [progress.xp_to_next(definition), level + 1]
+	else:
+		text += "   ·   max level"
+	return text
 
 
 func _weapon_selected(index: int) -> void:
@@ -143,6 +179,8 @@ func refresh() -> void:
 	_loadout_label.text = "%s  /  %s" % [draft.primary.display_name, draft.secondary.display_name]
 	_primary.text = "● Primary" if role == WeaponTypes.Role.PRIMARY else "Primary"
 	_secondary.text = "● Secondary" if role == WeaponTypes.Role.SECONDARY else "Secondary"
+	_level_label.text = level_text(definition)
+	var locked_fitted: bool = false
 	weapon_picker.clear()
 	for choice: WeaponData in draft.choices(role):
 		var index: int = weapon_picker.item_count
@@ -158,10 +196,13 @@ func refresh() -> void:
 		picker.set_item_metadata(0, null)
 		for attachment: AttachmentData in draft.attachment_catalog().for_slot(slot as WeaponTypes.Slot, definition.weapon_class):
 			var index: int = picker.item_count
-			picker.add_item(attachment.display_name)
+			var unlocked: bool = progress.is_unlocked(definition, attachment)
+			picker.add_item(attachment.display_name if unlocked else "%s   (locked · Lv %d)" % [attachment.display_name, progress.rules.unlock_level(attachment)])
 			picker.set_item_metadata(index, attachment)
+			picker.set_item_disabled(index, not unlocked)
 			if attachment == build.get_attachment(slot as WeaponTypes.Slot):
 				picker.select(index)
+				locked_fitted = locked_fitted or not unlocked
 	for child: Node in _stats.get_children():
 		child.free()
 	for row: Dictionary in StatComparison.rows(definition, build.get_stats()):
@@ -174,10 +215,16 @@ func refresh() -> void:
 			color = Color(0.5, 0.82, 0.64) if ((delta < 0.0) == bool(row.lower_better)) else Color(0.95, 0.61, 0.48)
 		_stats.add_child(MenuStyle.label(StatComparison.format_value(delta, row.unit, true), 14, color))
 	preview.show_build(build)
+	unlock_all_toggle.set_pressed_no_signal(progress.unlock_all())
+	if locked_fitted:
+		_status.text = LOCKED_NOTE
+	elif _status.text == LOCKED_NOTE:
+		_status.text = DEFAULT_NOTE
 	var focusables: Array[Control] = [_primary, _secondary, weapon_picker]
 	for picker: OptionButton in attachment_pickers:
 		if not picker.disabled:
 			focusables.append(picker)
+	focusables.append(unlock_all_toggle)
 	focusables.append_array([_rotate_left, _rotate_right, _demonstrate, _stat_scroll, save_button, cancel_button])
 	SettingsPanel.wire_focus(focusables)
 

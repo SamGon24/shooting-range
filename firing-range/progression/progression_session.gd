@@ -34,6 +34,9 @@ func _bind() -> void:
 	_projectiles = get_tree().get_first_node_in_group(ProjectileSystem.GROUP) as ProjectileSystem
 	if _weapons != null and not _weapons.shot_fired.is_connected(_on_shot):
 		_weapons.shot_fired.connect(_on_shot)
+	if _weapons != null and awarding:
+		# Probes keep every attachment available for their fixed workloads.
+		_weapons.unlock_check = func(definition: WeaponData, attachment: AttachmentData) -> bool: return store.is_unlocked(definition, attachment)
 	for node: Node in get_tree().get_nodes_in_group(&"target_dummy"):
 		_bind_target(node as TargetDummy)
 

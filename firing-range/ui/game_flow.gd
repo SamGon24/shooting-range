@@ -71,6 +71,13 @@ func show_menu(focus_armory: bool = false) -> void:
 		menu.armory_button.grab_focus()
 
 
+## The saved loadout's builds with locked attachments left off for this run.
+## The loadout file keeps them, so they return once unlocked.
+static func play_builds(selection: LoadoutConfig, progress: ProgressStore) -> Array[WeaponBuild]:
+	var builds: Array[WeaponBuild] = [progress.sanitized(selection.get_build(selection.primary)), progress.sanitized(selection.get_build(selection.secondary))]
+	return builds
+
+
 func show_armory() -> void:
 	_clear()
 	var armory := Armory.new()
@@ -138,7 +145,7 @@ func play(rule: ChallengeRule = null, level: BotDifficulty = null, run: MatchSta
 	if transition != _transition:
 		return
 	var range_scene := RANGE.instantiate() as RangeBuilder
-	range_scene.weapon_controller.initial_builds = [config.get_build(config.primary), config.get_build(config.secondary)]
+	range_scene.weapon_controller.initial_builds = play_builds(config, ProgressStore.new())
 	range_scene.pause_menu.settings_path = settings_path
 	range_scene.pause_menu.return_to_menu_enabled = true
 	range_scene.pause_menu.return_requested.connect(show_menu.call_deferred)

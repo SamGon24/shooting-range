@@ -280,3 +280,99 @@ func test_perf_probe_runs_award_nothing() -> void:
 	session.awarding = false
 	session.award(weapons.get_current_data().definition(), 500, "test")
 	assert_eq(session.store.xp(weapons.get_current_data().definition()), 0)
+
+
+# --- Locks ---
+
+
+func test_locked_attachments_cannot_be_fitted_in_play_until_unlocked() -> void:
+	var parts: Array = await _range()
+	var session: ProgressionSession = parts[1]
+	var weapons: WeaponController = parts[2]
+	weapons.request_primary(RIFLE)
+	await wait_physics_frames(60)
+	assert_eq(weapons.get_current_data().definition(), RIFLE)
+	assert_false(weapons.request_attachment(WeaponTypes.Slot.BARREL, LONG_BARREL), "level 3 barrel locked at level 1")
+	assert_true(weapons.request_attachment(WeaponTypes.Slot.BARREL, SHORT_BARREL), "level 1 barrel allowed")
+	assert_true(weapons.request_attachment(WeaponTypes.Slot.BARREL, null), "removing is always allowed")
+	session.award(RIFLE, 1000, "test")
+	assert_true(weapons.request_attachment(WeaponTypes.Slot.BARREL, LONG_BARREL), "unlocked mid-session")
+
+
+func test_debug_cycling_skips_locked_attachments() -> void:
+	var parts: Array = await _range()
+	var weapons: WeaponController = parts[2]
+	weapons.request_primary(RIFLE)
+	await wait_physics_frames(60)
+	var debug := get_tree().get_first_node_in_group(&"attachment_debug")
+	if debug == null:
+		debug = get_tree().root.find_child("AttachmentDebug", true, false)
+	var seen: Array[AttachmentData] = []
+	for _press: int in 4:
+		debug.call("cycle", WeaponTypes.Slot.BARREL)
+		await wait_physics_frames(2)
+		seen.append(weapons.get_requested_attachment(WeaponTypes.Slot.BARREL))
+	assert_true(seen.has(SHORT_BARREL))
+	assert_false(seen.has(LONG_BARREL), "locked barrels never come up")
+	assert_true(seen.has(null), "the cycle still returns to none")
+
+
+func test_play_builds_leave_locked_attachments_off_but_keep_the_loadout() -> void:
+	var config := LoadoutConfig.new()
+	config.select(WeaponTypes.Role.PRIMARY, RIFLE)
+	config.set_attachment(RIFLE, WeaponTypes.Slot.BARREL, LONG_BARREL)
+	config.set_attachment(RIFLE, WeaponTypes.Slot.OPTIC, RED_DOT)
+	var builds: Array[WeaponBuild] = GameFlow.play_builds(config, ProgressStore.new(PATH))
+	assert_null(builds[0].get_attachment(WeaponTypes.Slot.BARREL))
+	assert_eq(builds[0].get_attachment(WeaponTypes.Slot.OPTIC), RED_DOT)
+	assert_eq(config.get_build(RIFLE).get_attachment(WeaponTypes.Slot.BARREL), LONG_BARREL, "the saved choice is kept")
+	ProgressStore.new(PATH).add_xp(RIFLE, 1000)
+	builds = GameFlow.play_builds(config, ProgressStore.new(PATH))
+	assert_eq(builds[0].get_attachment(WeaponTypes.Slot.BARREL), LONG_BARREL, "returns once unlocked")
+
+
+func _armory() -> Armory:
+	var config := LoadoutConfig.new()
+	config.select(WeaponTypes.Role.PRIMARY, RIFLE)
+	config.set_attachment(RIFLE, WeaponTypes.Slot.BARREL, LONG_BARREL)
+	var armory := Armory.new()
+	armory.config = config
+	armory.progress = ProgressStore.new(PATH)
+	armory.save_path = "user://test_progress_loadout.cfg"
+	add_child_autoqfree(armory)
+	return armory
+
+
+func _item(picker: OptionButton, attachment: AttachmentData) -> int:
+	for index: int in picker.item_count:
+		if picker.get_item_metadata(index) == attachment:
+			return index
+	return -1
+
+
+func test_armory_shows_level_locks_and_unlock_all() -> void:
+	ProgressStore.new(PATH).add_xp(RIFLE, 450)
+	var armory: Armory = _armory()
+	await wait_process_frames(2)
+	assert_eq(armory.level_text(RIFLE), "Level 2   ·   450 XP   ·   550 to level 3")
+	var barrels: OptionButton = armory.attachment_pickers[WeaponTypes.Slot.BARREL]
+	var long_index: int = _item(barrels, LONG_BARREL)
+	assert_true(barrels.is_item_disabled(long_index), "locked shown disabled")
+	assert_string_contains(barrels.get_item_text(long_index), "Lv 3")
+	assert_false(barrels.is_item_disabled(_item(barrels, SHORT_BARREL)))
+	assert_eq(barrels.selected, long_index, "a saved locked choice still shows as fitted")
+	assert_false(armory.set_attachment(WeaponTypes.Slot.OPTIC, SCOPE_8X), "can't pick a locked optic")
+	assert_true(armory.set_attachment(WeaponTypes.Slot.OPTIC, RED_DOT))
+	armory.set_unlock_all(true)
+	assert_true(ProgressStore.new(PATH).unlock_all(), "saved at once")
+	assert_false(armory.attachment_pickers[WeaponTypes.Slot.BARREL].is_item_disabled(_item(armory.attachment_pickers[WeaponTypes.Slot.BARREL], LONG_BARREL)))
+	assert_true(armory.set_attachment(WeaponTypes.Slot.OPTIC, SCOPE_8X), "unlock all allows everything")
+	assert_true(armory.unlock_all_toggle.button_pressed)
+	DirAccess.remove_absolute("user://test_progress_loadout.cfg")
+
+
+func test_max_level_text() -> void:
+	ProgressStore.new(PATH).add_xp(RIFLE, 9999)
+	var armory: Armory = _armory()
+	await wait_process_frames(1)
+	assert_eq(armory.level_text(RIFLE), "Level 5   ·   9999 XP   ·   max level")

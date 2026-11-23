@@ -65,6 +65,9 @@ var _stowed: bool = false
 ## Set by equipment while a grenade is in hand: weapon input is ignored but
 ## the weapon stays up.
 var hands_busy: bool = false
+## Optional `(definition: WeaponData, attachment: AttachmentData) -> bool`;
+## when set, attachments it rejects can't be fitted. Progression installs it.
+var unlock_check: Callable
 
 
 func _ready() -> void:
@@ -609,6 +612,8 @@ func get_requested_attachment(slot: WeaponTypes.Slot) -> AttachmentData:
 
 func request_attachment(slot: WeaponTypes.Slot, attachment: AttachmentData) -> bool:
 	if match_weapon_locked or _current < 0 or not _builds[_current].can_attach(slot, attachment):
+		return false
+	if attachment != null and unlock_check.is_valid() and not bool(unlock_check.call(get_current_data().definition(), attachment)):
 		return false
 	if get_requested_attachment(slot) == attachment:
 		return true

@@ -84,8 +84,13 @@ func _physics_process(_delta: float) -> void:
 
 func cycle(slot: WeaponTypes.Slot) -> void:
 	var current: AttachmentData = _controller.get_requested_attachment(slot)
-	var next: AttachmentData = CATALOG.next_attachment(current, slot, _controller.get_current_data().weapon_class)
-	_controller.request_attachment(slot, next)
+	var weapon_class: WeaponTypes.Class = _controller.get_current_data().weapon_class
+	var next: AttachmentData = CATALOG.next_attachment(current, slot, weapon_class)
+	# Locked attachments are skipped; the cycle still ends on "None".
+	while next != null and not _controller.request_attachment(slot, next):
+		next = CATALOG.next_attachment(next, slot, weapon_class)
+	if next == null:
+		_controller.request_attachment(slot, null)
 	_refresh()
 
 
