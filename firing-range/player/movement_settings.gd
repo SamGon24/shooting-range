@@ -74,6 +74,24 @@ extends Resource
 @export_range(0.0, 89.0, 1.0, "suffix:°") var floor_max_angle_degrees: float = 45.0
 
 
+@export_group("Mantle")
+## Lowest ledge, above the feet, that a jump turns into a mantle.
+@export_range(0.1, 1.5, 0.01, "suffix:m") var mantle_min_height: float = 0.45
+## Highest ledge reachable, above the top of the current collider (so a
+## crouched player reaches lower ledges only).
+@export_range(0.0, 1.0, 0.01, "suffix:m") var mantle_reach_above_head: float = 0.15
+## How far in front of the capsule a wall is looked for.
+@export_range(0.1, 2.0, 0.05, "suffix:m") var mantle_wall_reach: float = 0.6
+## Mantle time: base plus per metre of ledge height.
+@export_range(0.05, 2.0, 0.01, "suffix:s") var mantle_base_seconds: float = 0.2
+@export_range(0.0, 2.0, 0.01, "suffix:s/m") var mantle_seconds_per_metre: float = 0.2
+## Share of the mantle spent rising; the rest moves onto the ledge.
+@export_range(0.1, 0.9, 0.05) var mantle_rise_fraction: float = 0.7
+## Forward speed kept on top, as a share of walk speed.
+@export_range(0.0, 1.0, 0.05) var mantle_exit_speed_fraction: float = 0.5
+
+
+
 ## Target ground speed for a stance/sprint combination.
 func target_speed(is_crouched: bool, is_sprinting: bool) -> float:
 	if is_crouched:
@@ -81,6 +99,15 @@ func target_speed(is_crouched: bool, is_sprinting: bool) -> float:
 	if is_sprinting:
 		return sprint_speed
 	return walk_speed
+
+
+## Ledge height range a mantle accepts for a given collider height.
+func mantle_max_height(collider_height: float) -> float:
+	return collider_height + mantle_reach_above_head
+
+
+func mantle_duration(height: float) -> float:
+	return mantle_base_seconds + mantle_seconds_per_metre * maxf(height, 0.0)
 
 
 ## Eye height above the feet for a given collider height.

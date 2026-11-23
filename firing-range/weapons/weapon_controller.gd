@@ -304,7 +304,7 @@ func get_raise_blend(fraction: float = 1.0) -> float:
 ## Weapon input is ignored until the mouse is captured, so the click that
 ## grabs the mouse does not also fire a shot.
 func _controls_live() -> bool:
-	if _stowed or hands_busy:
+	if _stowed or hands_busy or player.is_mantling():
 		return false
 	if not player.mouse_look_enabled:
 		return true
@@ -436,7 +436,7 @@ func set_stowed(value: bool) -> void:
 ## True when equipment may be used: the weapon isn't being put away and
 ## input is live (not the click that captures the mouse).
 func hands_free() -> bool:
-	if _stowed:
+	if _stowed or player.is_mantling():
 		return false
 	return not player.mouse_look_enabled or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 

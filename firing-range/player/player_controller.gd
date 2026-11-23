@@ -13,6 +13,8 @@ signal landed(impact_speed: float)
 signal stance_changed(new_stance: Stance)
 signal slide_started
 signal slide_ended
+signal mantle_started(height: float)
+signal mantle_finished
 
 enum Stance { STAND, CROUCH, SLIDE }
 
@@ -74,6 +76,12 @@ var _just_landed: bool = false
 ## Recoil offset at the start of the physics tick (x pitch, y yaw), so the
 ## camera can blend a kick between ticks.
 var _previous_recoil: Vector2 = Vector2.ZERO
+var _mantling: bool = false
+var _mantle_elapsed: float = 0.0
+var _mantle_duration: float = 0.0
+var _mantle_from: Vector3 = Vector3.ZERO
+var _mantle_to: Vector3 = Vector3.ZERO
+var _fit_query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 
 @onready var _collider: CollisionShape3D = $Collider
 @onready var _head: Node3D = $Head
@@ -141,7 +149,20 @@ func _physics_process(delta: float) -> void:
 	if input_enabled and Input.is_action_just_pressed("jump"):
 		_jump_buffer = settings.jump_buffer_time
 
+	if _mantling:
+		_advance_mantle(delta)
+		return
+
 	_update_stance(on_floor, crouch_held, crouch_pressed)
+
+	# Jumping (or, in the air, holding jump) at a reachable ledge while pushing
+	# forward climbs onto it instead.
+	var wants_mantle: bool = _jump_buffer > 0.0 or (not on_floor and input_enabled and Input.is_action_pressed("jump"))
+	if input_enabled and wants_mantle and stance != Stance.SLIDE and -move_input.y >= settings.sprint_min_forward:
+		var ledge: Dictionary = find_ledge()
+		if not ledge.is_empty():
+			_start_mantle(ledge["target"], ledge["height"])
+			return
 
 	# Sprint needs forward input and a standing stance. `move_input.y` is
 	# negative when pushing forward.
@@ -225,6 +246,60 @@ func get_eye_position() -> Vector3:
 	return global_position + Vector3.UP * get_eye_height()
 
 
+func is_mantling() -> bool:
+	return _mantling
+
+
+## Mantle progress 0..1, or 0 when not mantling.
+func get_mantle_progress() -> float:
+	return clampf(_mantle_elapsed / _mantle_duration, 0.0, 1.0) if _mantling and _mantle_duration > 0.0 else 0.0
+
+
+## The ledge a mantle would climb right now, or {} if none. Returns the
+## feet position on top ("target") and the height above the feet ("height").
+func find_ledge() -> Dictionary:
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var forward: Vector3 = Basis(Vector3.UP, yaw) * Vector3.FORWARD
+	var feet: Vector3 = global_position
+	var probe_height: float = settings.mantle_min_height - 0.05
+	var wall_from: Vector3 = feet + Vector3.UP * probe_height
+	var wall_query := PhysicsRayQueryParameters3D.create(wall_from, wall_from + forward * (settings.capsule_radius + settings.mantle_wall_reach), collision_mask, [get_rid()])
+	var wall: Dictionary = space.intersect_ray(wall_query)
+	if wall.is_empty():
+		return {}
+	var normal: Vector3 = wall["normal"]
+	if absf(normal.y) > 0.3:
+		return {}
+	var inward: Vector3 = -Vector3(normal.x, 0.0, normal.z).normalized()
+	var max_height: float = settings.mantle_max_height(_height)
+	var column: Vector3 = (wall["position"] as Vector3) + inward * (settings.capsule_radius + 0.05)
+	var top_query := PhysicsRayQueryParameters3D.create(
+		Vector3(column.x, feet.y + max_height + 0.05, column.z),
+		Vector3(column.x, feet.y + probe_height, column.z),
+		collision_mask, [get_rid()])
+	var top: Dictionary = space.intersect_ray(top_query)
+	if top.is_empty() or (top["normal"] as Vector3).y < cos(floor_max_angle):
+		return {}
+	var height: float = (top["position"] as Vector3).y - feet.y
+	if height < settings.mantle_min_height or height > max_height:
+		return {}
+	var target := Vector3(column.x, feet.y + height + 0.01, column.z)
+	# Room for the current capsule on top, and a clear path up then across.
+	_fit_query.shape = _capsule
+	_fit_query.transform = Transform3D(Basis.IDENTITY, target + Vector3.UP * (_height * 0.5))
+	_fit_query.collision_mask = collision_mask
+	_fit_query.exclude = [get_rid()]
+	if not space.intersect_shape(_fit_query, 1).is_empty():
+		return {}
+	var rise := Vector3.UP * (target.y - feet.y)
+	if test_move(global_transform, rise):
+		return {}
+	var raised: Transform3D = global_transform.translated(rise)
+	if test_move(raised, Vector3(target.x - feet.x, 0.0, target.z - feet.z)):
+		return {}
+	return {"target": target, "height": height}
+
+
 ## Gameplay aim orientation (-Z is forward): the look angles plus recoil,
 ## without any camera effect.
 func get_aim_basis() -> Basis:
@@ -259,6 +334,7 @@ func get_stance_name() -> String:
 
 ## Moves the player and clears momentum, e.g. for a respawn.
 func teleport(new_position: Vector3, new_yaw: float = 0.0) -> void:
+	_mantling = false
 	global_position = new_position
 	velocity = Vector3.ZERO
 	yaw = new_yaw
@@ -271,6 +347,39 @@ func teleport(new_position: Vector3, new_yaw: float = 0.0) -> void:
 
 
 # --- Internals ---
+
+
+func _start_mantle(target: Vector3, height: float) -> void:
+	_mantling = true
+	_mantle_elapsed = 0.0
+	_mantle_duration = settings.mantle_duration(height)
+	_mantle_from = global_position
+	_mantle_to = target
+	_jump_buffer = 0.0
+	_jump_consumed = true
+	is_sprinting = false
+	velocity = Vector3.ZERO
+	mantle_started.emit(height)
+
+
+## Rises straight up against the wall, then moves across onto the ledge, on
+## a fixed timeline from the Resource. The path was checked before starting.
+func _advance_mantle(delta: float) -> void:
+	_mantle_elapsed += delta
+	var t: float = clampf(_mantle_elapsed / _mantle_duration, 0.0, 1.0)
+	var raised := Vector3(_mantle_from.x, _mantle_to.y, _mantle_from.z)
+	var rise: float = settings.mantle_rise_fraction
+	if t < rise:
+		global_position = _mantle_from.lerp(raised, smoothstep(0.0, 1.0, t / rise))
+	else:
+		global_position = raised.lerp(_mantle_to, smoothstep(0.0, 1.0, (t - rise) / (1.0 - rise)))
+	velocity = Vector3.ZERO
+	if t >= 1.0 - 0.000001:
+		_mantling = false
+		var forward: Vector3 = Basis(Vector3.UP, yaw) * Vector3.FORWARD
+		velocity = forward * settings.walk_speed * settings.mantle_exit_speed_fraction * weapon_speed_scale
+		_jump_consumed = false
+		mantle_finished.emit()
 
 
 func _apply_mouse_mode() -> void:

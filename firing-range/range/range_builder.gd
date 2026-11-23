@@ -243,6 +243,18 @@ func _build_movement_test_area() -> void:
 			prop_color
 		)
 
+	# Mantle walls behind the steps. 1.9 m is the highest ledge a standing
+	# player can climb (1.8 m body + 0.15 m reach); 2.4 m needs a jump and a
+	# held jump to catch it; 3.0 m is out of reach. The 0.5 / 1.0 / 1.5 m
+	# steps above can each be mantled from the ground.
+	for wall: Vector2 in [Vector2(-14.0, 1.9), Vector2(-10.5, 2.4), Vector2(-7.0, 3.0)]:
+		_add_box(
+			"MantleWall" if wall.y < 2.0 else ("JumpMantleWall" if wall.y < 2.5 else "TooHighWall"),
+			Vector3(2.5, wall.y, 1.0),
+			Vector3(wall.x, wall.y * 0.5, 18.5),
+			prop_color
+		)
+
 	# 15 degree ramp up to a platform.
 	var ramp_start := Vector3(12.0, 0.0, 10.0)
 	var ramp_rise: float = 1.5
