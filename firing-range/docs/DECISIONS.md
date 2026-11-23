@@ -2188,3 +2188,196 @@ Inspected 720p Movie Maker frames of the mode picker, Survival intermission,
 team result and live roster. At the spawn viewpoint the expanded scoreboard
 fits above the crosshair. The numbered README play-test covers readability
 in motion, difficulty and physical-controller navigation.
+
+
+## Milestone 19: equipment
+
+### Grenades are simulated, pooled and exact
+
+`GrenadeSystem` follows the ProjectileSystem pattern: rows in packed arrays,
+a fixed pool (8), no node per grenade, and one MultiMesh to draw them. Grenades
+have no drag, and each 60 Hz step uses the closed-form constant-gravity update,
+so a free arc lands on the analytic parabola to under a millimetre (tested at
+0.5 s intervals over 2 s). Each tick sweeps a ray from the previous position
+(world, targets, corpses and shields), so a 30 m/s grenade can't tunnel through
+2 cm of cover. On contact the normal speed is reversed and scaled by
+`restitution` and the tangential speed by `tangential_keep`. Below `rest_speed`
+on a floor-like surface (normal y ≥ 0.7) the grenade comes to rest and only
+its fuse keeps counting. A full pool sets the grenade off where it is rather
+than dropping it silently.
+
+### Frags reuse the rocket's blast
+
+A frag builds a `ProjectileHit` with a cached splash `ProjectileSpec` and calls
+the existing `ExplosionSystem.detonate`, so damage falloff, torso-only splash,
+armor-first damage, occlusion, prop and ragdoll impulse, the player-zone path
+and the blast visuals are all the rocket's code. Its `ExplosionData` has a 0 m
+arming distance (it's on a fuse) and its own numbers below. A throw opens one
+damage event through `ProjectileSystem.begin_damage_event`, so the range stats
+count a frag as one shot and as a hit if its splash damages anything, matching
+the rocket rule. The event closes at detonation. Splash kills credit the player
+in matches; in Gun Game they don't advance the ladder, because promotion
+requires the current stage's weapon.
+
+Frags hurt their thrower, like any blast reaching the player's torso zone. In
+the range that only matters with invulnerability off; in matches it's real.
+
+### Flash: one intensity rule for the player and bots
+
+`FlashData.intensity` is distance falloff (full inside 4 m, zero at 20 m) times
+a facing factor that runs from 1 (looking at it) to 0.25 (directly behind),
+and only applies with a clear line of sight. The sight ray uses world and
+shield layers; a bot's own hit zones don't block its own view. The effect
+lasts `max_seconds × intensity` (3 s at most), and anything under 0.15 s is
+ignored.
+
+- **Bots:** `RangeBot.blind(seconds)` keeps the longer of the current and new
+  blindness. While blind the bot does no sight raycasts, can't build reaction
+  time, and can't shoot. It still moves and hears. Blindness clears on reset.
+- **Player:** `GrenadeSystem.player_flashed` drives `FlashOverlay`, a cosmetic
+  full-screen white layer above the HUD and below the pause menu. It holds the
+  peak for 40% of the duration, then fades, and a weaker flash can't cut a
+  stronger one short. It never touches aim, input or hits (tested).
+
+In a Movie Maker capture a flash about 10 m away, seen while looking down,
+gave roughly a half-strength whiteout, which is what the falloff predicts.
+Whether a 10 m flash should feel harsher is a tuning call for the play-test
+(raise `inner_radius_m` or `radius_m`).
+
+### Slots, cooking and busy hands
+
+`EquipmentController` on the player owns the lethal and tactical slots (two
+each, from the Resources). Press takes a grenade in hand; release throws it
+along the aim, tilted up by `throw_pitch_bonus_degrees` (8°), at
+`throw_speed`, plus the player's own velocity. A cookable grenade's fuse starts
+on the press, so the thrown fuse is `fuse_seconds − time held`, and holding
+past the fuse sets it off at the hand. The flash isn't cookable. While a
+grenade is in hand and for `recovery_seconds` after, `WeaponController.hands_busy`
+blocks weapon input without lowering the weapon, and `PlayerHealth.request_plate`
+refuses. Equipment can't start while plating, dead, or stowed. Death drops a
+cooking frag at the player's feet with its remaining fuse; an uncooked flash
+in hand is kept. Respawn restocks both slots. The controller runs before the
+weapons each tick, so a grenade press blocks fire on that same tick.
+
+### Controller mapping change and bindings migration
+
+Every controller button was already bound, and grenades need a comfortable
+button to hold while cooking. With the owner's agreement, RB throws the frag
+and LB the flash, the common console-shooter layout. The bumpers no longer
+switch weapons; with exactly two carried weapons, Y already swaps between
+them. This changes the Milestone 13 mapping.
+
+`user://bindings.cfg` moves to format version 2. Loading a version 1 file drops
+LB from `weapon_prev` and RB from `weapon_next`, so an existing file can't leave
+a bumper bound to two actions. All other stored bindings, including the mouse
+wheel, are kept. A related older bug is fixed in its own commit: reading an
+action missing from a saved file used `get_value` with a null default, which
+logs an engine error for every missing action at boot. Missing actions are now
+skipped quietly.
+
+### Ammo resupply crates
+
+Reloads have no reserve pool, so "ammo" here means the magazines and grenades.
+A `ResupplyCrate` is a solid static greybox box on the world layer (bullets
+hit it). When the player's feet come within `reach_m` (1.5 m horizontally) of
+a charged crate, it restocks both grenade slots and fills every carried
+magazine that isn't mid-reload, then recharges for 30 s, shown by a green or
+grey stripe. A crate isn't consumed when nothing was missing. Two sit behind
+the firing line (x = ±10 m, z = 4 m) in the range and in every match arena,
+which share the range builder. Survival already restocks grenades at each wave,
+because each wave loads a fresh scene.
+
+### Equipment tuning reference
+
+| Field | Shrike F-1 frag | Glare T-2 flash |
+|---|---|---|
+| Slot / carried | Lethal / 2 | Tactical / 2 |
+| `throw_speed` | 15 m/s | 16 m/s |
+| `throw_pitch_bonus_degrees` / `inherit_velocity` | 8° / 1.0 | 8° / 1.0 |
+| `fuse_seconds` / `cookable` | 3.5 s / yes | 1.6 s / no |
+| `recovery_seconds` | 0.5 s | 0.4 s |
+| `radius_m` / `restitution` / `tangential_keep` / `rest_speed` | 0.045 m / 0.35 / 0.7 / 0.8 m/s | 0.04 m / 0.35 / 0.7 / 0.8 m/s |
+| Blast | 150 damage, full to 1.5 m, zero at 7 m, 30 N·s impulse, occluded | — |
+| Flash | — | full to 4 m, zero at 20 m, 3 s max, 0.25 behind, 0.15 s floor |
+| Crate | reach 1.5 m, recharge 30 s, refills grenades and magazines | |
+
+A full frag at under 1.5 m breaks a full three-plate vest (150 armor) exactly
+and leaves health untouched; it can't kill an armored player on its own.
+
+### First-use stall fixed by warming the blast meshes
+
+The first grenade-stress probe showed a single ~317 ms frame at exactly the
+first flash detonation. With the whiteout disabled it remained, and a ~635 ms
+frame appeared at the first frag. So the cause was the first draw of the blast
+flash material, not the overlay. `ExplosionEffects` and `GrenadeSystem` now draw
+one invisible instance of their meshes in front of the camera a few frames
+after load, as `ParticleWarmup` does for particles. That removed the stall:
+worst frames fell to 75–102 ms uncapped and about 20 ms capped. The existing
+Milestone 12 first-hit stall after switching weapons is a separate issue and is
+not addressed here.
+
+### Forced-exit leak identified
+
+The "three leaked ObjectDB instances" Codex saw in Milestone 18 reproduced
+intermittently on forced `--quit-after` exits during a team match. `--verbose`
+names them: one `AudioStreamWAV` and one or two `AudioStreamPlaybackWAV`, a
+generated sound still playing on the quit frame. It is intermittent because it
+depends on whether a sound is mid-playback at that moment. It only happens on a
+forced command-line quit, not from the menus. It is recorded, not fixed.
+
+### Test changes
+
+A casing test that checked the landing at exactly 40 frames failed once,
+because the casing pool's scatter is randomly seeded and an occasional high
+bounce lands later. It now waits up to 1.5 s for the casing to settle while
+keeping the 40-frame minimum the later expiry check relies on.
+
+### Milestone 19 performance and verification
+
+Worst case on the target Iris Plus 655, Compatibility, 1280×720, 2 s warm-up
+and 10 s measurement: Team Deathmatch with seven bots, the expanded scoreboard,
+the stress fixture (eight awake props, twelve ragdoll parts), the player firing
+the Halberd full-auto, and `--perf-grenades` throwing a frag or flash every
+0.5 s (23 thrown, 18 detonated, 6 live at peak). All accepted rows had 100%
+window focus and dropped no projectiles.
+
+| Run | Average | 1% low | Worst frame | Frames >25 ms | Draw calls |
+|---|---|---|---|---|---|
+| Uncapped, before the warm-up | 157.3 fps | 32.4 fps | 316.20 ms | 1 | 76 |
+| Capped, before the warm-up | 58.3 fps | 12.1 fps | 318.45 ms | 3 | 76 |
+| Uncapped, with warm-up | 133.6 fps | 33.7 fps | 101.87 ms | 4 | 76 |
+| Uncapped, with warm-up, repeat | 142.9 fps | 29.4 fps | 75.47 ms | 7 | 76 |
+| Capped, with warm-up | 60.0 fps | 50.4 fps | 20.88 ms | 0 | 76 |
+| Capped, with warm-up, repeat | 60.0 fps | 52.1 fps | 20.32 ms | 0 | 76 |
+
+Both capped runs meet the strict budget (60 fps, no frame over 25 ms) and both
+uncapped runs clear 90 fps. The uncapped tail of a few 30–100 ms frames remains
+under this deliberately extreme load (a frag going off every second among
+seven bots), far beyond the two frags a player carries. A no-grenade comparison
+run lost focus (74%) and is excluded.
+
+Verification: **533/533 GUT tests**. New tests cover:
+- the throw arc against the analytic parabola, launch velocity, bounce and rest
+- thin-wall sweeps
+- fuse timing uncooked, cooked and overcooked
+- frag splash through the shared explosion, armor first, with one shot event
+- flash intensity and duration
+- a flashed bot that can't see or shoot until it recovers
+- cover and range blocking the flash
+- the player whiteout only with line of sight, and never moving the aim
+- slot counts, cooking, busy hands blocking fire, aim and plating
+- no throws while plating or dead, a dropped cooking frag, respawn restock
+- the bumper mapping and the version 1 bindings migration
+- crates refilling, recharging, not being used when full, and stopping bullets
+- the HUD readouts, the in-hand grenade and the flash pop
+
+The range and match boots are clean headless. Movie Maker captures (with
+`--always-on-top`; without it macOS cut background captures short) were
+inspected for:
+- cooking with the fuse readout
+- a frag in flight and its explosion
+- the flash in hand, its pop, and the whiteout and fade
+
+The first in-hand grenade pose was hidden behind the rifle, then too large; it
+was moved to the lower left before committing. Physical-controller checks,
+grenade feel and flash strength await the owner's play-test.

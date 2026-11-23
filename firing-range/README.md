@@ -4,6 +4,8 @@ A first-person shooter MVP set on a military-style firing range, built in Godot 
 
 ## Status
 
+**Milestone 19 implemented, owner play-test pending.** Frag (G / RB) and flash (Q / LB) grenades, with ammo resupply crates in the range and arenas. **The controller bumpers now throw grenades; Y swaps weapons.** [Equipment and play-test](#milestone-19--equipment)
+
 **Milestone 18 implemented, owner play-test pending.** Choose **Game Modes** for Survival Waves, Team Deathmatch or Gun Game. [Match rules and play-test](#milestone-18--game-modes)
 
 **Milestone 17 implemented, owner play-test pending.** Choose **Bot Practice** and a difficulty from the main menu. See the [bot practice checklist](#bot-practice-play-test).
@@ -174,6 +176,8 @@ You can also open `project.godot` in the editor and press F5.
 | Cycle secondary: pistol → rocket → knife → shield | O |
 | Incoming shield test round (shield ready only; non-scoring) | B |
 | Insert an armor plate (hold to chain plates; fire cancels) | 4 |
+| Frag grenade: hold to cook, release to throw | G |
+| Flash grenade: release to throw (doesn't cook) | Q |
 | Debug: one incoming rifle round at you from a random bearing (non-scoring) | K |
 | Bot Practice: navigate, select difficulty, back | Arrows / Enter / Esc or D-pad / A / B |
 | FOV down / up | `[` / `]` |
@@ -282,6 +286,8 @@ godot --always-on-top -- --perf-probe --perf-fire --perf-stress --perf-reload --
 godot --always-on-top -- --perf-probe --perf-fire --perf-stress --perf-cold --perf-weapon=smg
 # The same without the particle warm-up, to see what it removes:
 godot --always-on-top -- --perf-probe --perf-fire --perf-stress --perf-cold --no-warmup
+# Worst case with grenades: a team match, stress fixture and a frag or flash every 0.5 s:
+godot --always-on-top -- --mode=teams --scoreboard --perf-probe --perf-fire --perf-stress --perf-grenades
 # Player damage path: incoming rounds every 0.25 s (hit zones, indicator, rumble):
 godot --always-on-top --disable-vsync --max-fps 0 -- --perf-probe --perf-fire --incoming-fire --incoming-interval=0.25
 ```
@@ -327,6 +333,8 @@ For Movie Maker captures, add `--always-on-top`. macOS throttles a Godot window 
 |---|---|
 | Movement: speeds, acceleration, friction, jump, slide, crouch, capsule size | `player/data/movement_default.tres` (fields documented in `player/movement_settings.gd`) |
 | Player health, plates, hit-zone multipliers, regeneration, plate insert time, respawn delay | `player/data/player_health_default.tres` (fields in `player/player_health_settings.gd`) |
+| Grenades: carry count, throw speed, fuse, cooking, bounce, blast or flash | `equipment/data/shrike_frag.tres`, `equipment/data/glare_flash.tres` (fields in `equipment/equipment_data.gd` and `equipment/flash_data.gd`) |
+| Ammo crates: reach, recharge, what they refill | `equipment/data/resupply_crate.tres` (fields in `equipment/resupply_data.gd`) |
 | Camera feel: head bob, landing dip, slide tilt, FOV kick | Exported properties on the `CameraFeel` node in `player/player.tscn` |
 | Settings: FOV, sensitivity, ADS multiplier, invert Y, bob / FOV-kick scales, volume and FPS | Defaults in `player/view_settings.gd`; the player's changes are saved to `user://settings.cfg` |
 | Weapon stats: sight zero distance and height, fire rate, magazine, reload times, recoil pattern and recovery, spread and bloom, ADS time, FOV and sensitivity, bolt cycle, raise and lower times, viewmodel poses and kick | `weapons/data/halberd_rifle.tres` and `weapons/data/longwatch_sniper.tres` (fields documented in `weapons/weapon_data.gd`) |
@@ -591,7 +599,8 @@ Disconnecting the active pad pauses the range and clears held/toggled actions.
 | Left stick | Move | WASD |
 | Right stick | Look | Mouse |
 | RT / LT | Fire / ADS | Left / right mouse |
-| LB / RB | Previous / next weapon | Wheel |
+| RB | Frag grenade (hold to cook, release to throw) | G |
+| LB | Flash grenade | Q |
 | A | Jump | Space |
 | B | Crouch / slide | Ctrl / C |
 | X | Reload | R |
@@ -868,3 +877,52 @@ scores, or the weapon list. At the results screen, choose **Main menu**.
 4. **Use a physical controller** to choose a mode, open and close the scoreboard
    with D-pad Left, continue a wave with A, and return to the menu. Check focus,
    input feel and any visible frame hitches during a busy team match.
+
+
+## Milestone 19 — Equipment
+
+You carry two grenades of each kind, in two slots. Both restock when you
+respawn, at the start of each Survival wave, and at the green-striped **ammo
+crates** (two behind the firing line in the range and in every match arena).
+
+| Slot | Grenade | Keyboard / pad | How it works |
+|---|---|---|---|
+| Lethal | Shrike F-1 frag | G / RB | The fuse (3.5 s) starts when you press. Hold to cook it shorter, release to throw. Hold past the fuse and it goes off in your hand. The blast is the rocket's system: 150 damage, falling off to nothing at 7 m, armor first, blocked by cover, and it shoves props and bodies. |
+| Tactical | Glare T-2 flash | Q / LB | Release to throw; it never cooks. Goes off 1.6 s after leaving your hand. Anyone with a clear view within 20 m is blinded for up to 3 s: bots stop seeing and shooting you, and your own screen whites out if you look at it. Facing away or standing behind cover reduces or blocks it. |
+
+- With a grenade in hand, your weapon can't fire or aim, and you can't insert a
+  plate. The HUD shows `FUSE` with a bar while a frag cooks, and the counts and
+  keys sit above the weapon name.
+- Grenades bounce off walls and floors, roll to a stop, and can't pass through
+  thin cover. A frag counts as one shot in the range stats, like a rocket; a
+  flash doesn't. Frags hurt you too, once invulnerability is off.
+- **Ammo crates** refill both grenade slots and every magazine that isn't
+  mid-reload as you walk into them, then recharge for 30 s (the stripe turns
+  grey). A crate isn't used up if you were already full.
+- **Controller change:** RB and LB now throw grenades, so they no longer switch
+  weapons. Y still swaps between your two. Saved bindings from before this
+  milestone are migrated automatically.
+
+### Equipment play-test
+
+1. In the range, tap **G**: a frag arcs downrange, bounces, and explodes after
+   3.5 s. Hold **G** for about two seconds and release: it goes off sooner after
+   landing. Hold it until the fuse runs out (with invulnerability on) to see it
+   go off in your hand.
+2. Throw a frag near the dummies and props. Check damage numbers, armor breaking
+   first, props shoved, and that a dummy behind solid cover is spared.
+3. Tap **Q** a few metres ahead while looking at it: the screen whites out and
+   fades. Throw one behind you, then one behind a wall: weaker, then nothing.
+4. In **Bot Practice** or **Team Deathmatch**, flash a group of bots: they should
+   stop shooting for a few seconds, then recover. Bots behind cover are not
+   affected.
+5. Use up both slots and some ammo, then walk into a crate: everything refills and
+   the stripe turns grey for 30 s.
+6. Hold a grenade and try to fire, aim and plate: none should work until it's
+   thrown.
+7. **With a physical controller:** RB frag (hold to cook), LB flash, Y swap.
+   Check that the bumpers no longer change weapons and that prompts show RB / LB.
+   **Needs a human with a real pad.**
+8. **Judge by feel:** throw distance and arc, fuse lengths, how blinding the
+   whiteout is at 5, 10 and 15 m, and the crate recharge time. These are tuning
+   calls for the owner.
