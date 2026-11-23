@@ -33,6 +33,12 @@ const ARGUMENT: String = "--perf-probe"
 const FIRE_ARGUMENT: String = "--perf-fire"
 const RELOAD_ARGUMENT: String = "--perf-reload"
 const COLD_ARGUMENT: String = "--perf-cold"
+## Throws alternating frags and flashes straight through the GrenadeSystem
+## every GRENADE_INTERVAL_TICKS, about 7 in flight at once. Non-scoring.
+const GRENADE_ARGUMENT: String = "--perf-grenades"
+const GRENADE_INTERVAL_TICKS: int = 30
+const PERF_FRAG: EquipmentData = preload("res://equipment/data/shrike_frag.tres")
+const PERF_FLASH: EquipmentData = preload("res://equipment/data/glare_flash.tres")
 const PLAYER_GROUP: StringName = &"player"
 const WARMUP_SECONDS: float = 2.0
 const MEASURE_SECONDS: float = 10.0
@@ -68,6 +74,11 @@ var _reloads: int = 0
 var _drops: int = 0
 var _drop_pool: MagazineDropPool
 var _peak_drops: int = 0
+var _grenade_ticks: int = 0
+var _grenades_thrown: int = 0
+var _grenade_detonations: int = 0
+var _peak_grenades: int = 0
+var _grenades: GrenadeSystem
 
 
 func _ready() -> void:
@@ -160,6 +171,8 @@ func _physics_process(_delta: float) -> void:
 		return
 	if _drop_pool != null:
 		_peak_drops = maxi(_peak_drops, _drop_pool.active_count())
+	if OS.get_cmdline_user_args().has(GRENADE_ARGUMENT):
+		_throw_probe_grenade()
 	if _reload_stress:
 		_press_reload_when_possible()
 	if _weapons.get_current_data().guard != null:
@@ -186,6 +199,24 @@ func _physics_process(_delta: float) -> void:
 		return
 	if logic.state in [WeaponLogic.State.READY, WeaponLogic.State.FIRING] and logic.get_time_to_next_shot() <= WeaponLogic.TIME_EPSILON:
 		Input.action_press("fire")
+
+
+func _throw_probe_grenade() -> void:
+	if _grenades == null:
+		_grenades = get_tree().get_first_node_in_group(GrenadeSystem.GROUP) as GrenadeSystem
+		if _grenades == null:
+			return
+		_grenades.detonated.connect(func(_point: Vector3, _data: EquipmentData) -> void: _grenade_detonations += 1)
+	_peak_grenades = maxi(_peak_grenades, _grenades.get_active_count())
+	_grenade_ticks = (_grenade_ticks + 1) % GRENADE_INTERVAL_TICKS
+	if _grenade_ticks != 0:
+		return
+	var player: PlayerController = _weapons.player
+	var data: EquipmentData = PERF_FRAG if _grenades_thrown % 2 == 0 else PERF_FLASH
+	# Thrown up and ahead so they land 10-15 m out in the player's view.
+	var aim: Basis = player.get_aim_basis().rotated(player.get_aim_basis().x, deg_to_rad(15.0))
+	if _grenades.throw(player.get_eye_position() - aim.z * 0.5, ThrowMath.launch_velocity(aim, data), data, data.fuse_seconds) >= 0:
+		_grenades_thrown += 1
 
 
 func _press_reload_when_possible() -> void:
@@ -324,6 +355,8 @@ func _report_and_quit() -> void:
 		print("armed blasts:    %d since start" % _blasts)
 		print("shield blocks:   %d non-scoring rounds since start" % _guard_hits)
 		print("reloads:         %d started, %d magazines dropped since start" % [_reloads, _drops])
+		if _grenades != null:
+			print("grenades:        %d thrown, %d detonated, %d peak live / %d pooled" % [_grenades_thrown, _grenade_detonations, _peak_grenades, _grenades.capacity])
 		if _drop_pool != null:
 			print("dropped bodies:  %d peak active / %d pooled" % [_peak_drops, _drop_pool.capacity])
 	if _stress != null:
