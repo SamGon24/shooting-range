@@ -242,7 +242,17 @@ throw_lethal={
 
 throw_tactical={
 "deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":70)]
+}
+
+lean_left={
+"deadzone": 0.2,
 "events": [Object(InputEventKey,"physical_keycode":81)]
+}
+
+lean_right={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":69)]
 }
 
 apply_plate={

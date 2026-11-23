@@ -196,8 +196,8 @@ func test_bumpers_throw_and_no_longer_switch_weapons() -> void:
 	var key := InputEventKey.new()
 	key.physical_keycode = KEY_G
 	assert_true(InputMap.event_is_action(key, &"throw_lethal"))
-	key.physical_keycode = KEY_Q
-	assert_true(InputMap.event_is_action(key, &"throw_tactical"))
+	key.physical_keycode = KEY_F
+	assert_true(InputMap.event_is_action(key, &"throw_tactical"), "the flash moved from Q to F in Milestone 20")
 
 
 func test_version_one_bindings_drop_the_bumpers_from_weapon_switching() -> void:

@@ -47,6 +47,12 @@ var plating: bool = false
 
 var _rig: Node3D
 var _layout_height: float = -1.0
+var _layout_lean: float = 0.0
+## Upright zone centres for the current height; lean shifts them sideways.
+var _upright: PackedVector3Array = PackedVector3Array()
+## How far each zone follows the eye's lean offset: head fully, torso and
+## arms half, legs not at all.
+const LEAN_SHARE: PackedFloat32Array = [1.0, 0.5, 0.5, 0.5, 0.0, 0.0]
 var _plate_latched: bool = false
 var _fire_latched: bool = false
 
@@ -263,6 +269,7 @@ func update_zones() -> void:
 	_rig.rotation = Vector3(0.0, player.yaw, 0.0)
 	var height: float = player.get_height()
 	if is_equal_approx(height, _layout_height):
+		_apply_lean()
 		return
 	_layout_height = height
 	var body: float = maxf(height - HEAD_SIZE.y, 0.2)
@@ -274,6 +281,21 @@ func update_zones() -> void:
 		var side: float = -1.0 if index == 0 else 1.0
 		_place(zones[2 + index], Vector3(ARM_SIZE.x, torso, ARM_SIZE.y), Vector3(side * ARM_OFFSET, legs + torso * 0.5, 0.0))
 		_place(zones[4 + index], Vector3(LEG_SIZE.x, legs, LEG_SIZE.y), Vector3(side * LEG_OFFSET, legs * 0.5, 0.0))
+	_upright.resize(zones.size())
+	for index: int in zones.size():
+		_upright[index] = zones[index].position
+	_layout_lean = INF
+	_apply_lean()
+
+
+## Shifts the upper body sideways (in the rig's yawed frame) with the lean.
+func _apply_lean() -> void:
+	var offset: float = player.settings.lean_offset * player.lean
+	if is_equal_approx(offset, _layout_lean) or _upright.size() != zones.size():
+		return
+	_layout_lean = offset
+	for index: int in zones.size():
+		zones[index].position = _upright[index] + Vector3.RIGHT * offset * LEAN_SHARE[index]
 
 
 func _place(zone: PlayerHitZone, size: Vector3, centre: Vector3) -> void:

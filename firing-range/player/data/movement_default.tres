@@ -36,3 +36,7 @@ mantle_base_seconds = 0.2
 mantle_seconds_per_metre = 0.2
 mantle_rise_fraction = 0.7
 mantle_exit_speed_fraction = 0.5
+lean_offset = 0.4
+lean_roll_degrees = 10.0
+lean_seconds = 0.2
+lean_probe_radius = 0.15

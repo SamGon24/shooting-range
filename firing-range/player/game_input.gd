@@ -4,7 +4,8 @@ signal device_changed
 signal controller_lost
 const BINDINGS_PATH: String = "user://bindings.cfg"
 ## 2: LB / RB moved from previous / next weapon to the grenade slots.
-const BINDINGS_VERSION: int = 2
+## 3: Q moved from the flash grenade (now F) to lean left.
+const BINDINGS_VERSION: int = 3
 var prompt_label: Label
 var menu_prompts: bool = false
 var disconnect_notice: String = ""
@@ -206,11 +207,22 @@ func load_bindings(path: String = BINDINGS_PATH) -> void:
 		if not stored is Array:
 			continue
 		var events: Array[InputEvent] = []
+		var retired_types: Dictionary[String, bool] = {}
 		for data: Variant in stored:
 			if data is Dictionary:
 				var event: InputEvent = decode(data)
-				if event != null and not _retired(version, action, event):
+				if event == null:
+					continue
+				if _retired(version, action, event):
+					retired_types[encode(event).get("type", "")] = true
+				else:
 					events.append(event)
+		# A retired binding gives way to the new default of the same device
+		# type, unless the file already holds another binding of that type.
+		for event: InputEvent in defaults[action]:
+			var kind: String = encode(event).get("type", "")
+			if retired_types.has(kind) and not events.any(func(kept: InputEvent) -> bool: return encode(kept).get("type", "") == kind):
+				events.append(event)
 		if events.is_empty():
 			continue
 		InputMap.action_erase_events(action)
@@ -218,12 +230,17 @@ func load_bindings(path: String = BINDINGS_PATH) -> void:
 			InputMap.action_add_event(action, event)
 
 ## Bindings an older file holds that a later default took over. Version 1
-## files kept LB / RB on previous / next weapon; they now throw grenades.
+## files kept LB / RB on previous / next weapon (now grenades); version 2
+## files kept Q on the flash grenade (now lean left).
 static func _retired(version: int, action: StringName, event: InputEvent) -> bool:
-	if version >= 2 or not event is InputEventJoypadButton:
-		return false
-	var button: int = (event as InputEventJoypadButton).button_index
-	return (action == &"weapon_prev" and button == JOY_BUTTON_LEFT_SHOULDER) or (action == &"weapon_next" and button == JOY_BUTTON_RIGHT_SHOULDER)
+	if version < 2 and event is InputEventJoypadButton:
+		var button: int = (event as InputEventJoypadButton).button_index
+		if (action == &"weapon_prev" and button == JOY_BUTTON_LEFT_SHOULDER) or (action == &"weapon_next" and button == JOY_BUTTON_RIGHT_SHOULDER):
+			return true
+	if version < 3 and action == &"throw_tactical" and event is InputEventKey:
+		var key := event as InputEventKey
+		return key.physical_keycode == KEY_Q or (key.physical_keycode == KEY_NONE and key.keycode == KEY_Q)
+	return false
 
 func prompt(action: StringName) -> String:
 	for event: InputEvent in InputMap.action_get_events(action):

@@ -57,6 +57,9 @@ var recoil_pitch: float = 0.0
 var recoil_yaw: float = 0.0
 
 var stance: Stance = Stance.STAND
+## -1 full left, 0 upright, +1 full right. Gameplay: it moves the eye that
+## shots and sight come from, limited so the eye never enters a wall.
+var lean: float = 0.0
 var is_sprinting: bool = false
 ## Set by the weapon each tick while aim is held on a weapon that can aim.
 ## Aiming takes priority over sprint (held, toggled or auto sprint), so
@@ -76,11 +79,19 @@ var _just_landed: bool = false
 ## Recoil offset at the start of the physics tick (x pitch, y yaw), so the
 ## camera can blend a kick between ticks.
 var _previous_recoil: Vector2 = Vector2.ZERO
+var _previous_lean: float = 0.0
+## Controller lean while aiming: -1, 0 or +1, set by clicking the sprint
+## button (LS) while aimed.
+var _pad_lean: float = 0.0
+var _restore_sprint_toggle: bool = false
+var _sprint_toggle_before: bool = false
 var _mantling: bool = false
 var _mantle_elapsed: float = 0.0
 var _mantle_duration: float = 0.0
 var _mantle_from: Vector3 = Vector3.ZERO
 var _mantle_to: Vector3 = Vector3.ZERO
+var _lean_probe: SphereShape3D = SphereShape3D.new()
+var _lean_query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 var _fit_query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 
 @onready var _collider: CollisionShape3D = $Collider
@@ -119,6 +130,8 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if input_enabled and (event is InputEventJoypadButton or event is InputEventJoypadMotion) and event.is_action_pressed("sprint") and sprint_blocked:
+		_toggle_pad_lean()
 	if not mouse_look_enabled or not input_enabled:
 		return
 	if event is InputEventMouseMotion:
@@ -145,12 +158,20 @@ func _physics_process(delta: float) -> void:
 	var crouch_pressed: bool = input_enabled and Input.is_action_just_pressed("crouch")
 	var sprint_held: bool = input_enabled and (GameInput.held("sprint", ViewSettings.toggle_sprint) or ViewSettings.auto_sprint)
 
+	if _restore_sprint_toggle:
+		# The pad's sprint button was used to lean, not to toggle sprint.
+		_restore_sprint_toggle = false
+		if ViewSettings.toggle_sprint:
+			GameInput.toggles["sprint"] = _sprint_toggle_before
+			sprint_held = input_enabled and (_sprint_toggle_before or ViewSettings.auto_sprint)
+
 	_tick_timers(delta, on_floor)
 	if input_enabled and Input.is_action_just_pressed("jump"):
 		_jump_buffer = settings.jump_buffer_time
 
 	if _mantling:
 		_advance_mantle(delta)
+		_update_lean(delta)
 		return
 
 	_update_stance(on_floor, crouch_held, crouch_pressed)
@@ -162,6 +183,7 @@ func _physics_process(delta: float) -> void:
 		var ledge: Dictionary = find_ledge()
 		if not ledge.is_empty():
 			_start_mantle(ledge["target"], ledge["height"])
+			_update_lean(delta)
 			return
 
 	# Sprint needs forward input and a standing stance. `move_input.y` is
@@ -209,6 +231,7 @@ func _physics_process(delta: float) -> void:
 	_was_on_floor = on_floor_after
 
 	_update_height(delta)
+	_update_lean(delta)
 
 
 # --- Public read-only API (used by camera feel, debug overlay, later weapons) ---
@@ -241,9 +264,15 @@ func get_eye_height() -> float:
 
 
 ## Gameplay eye position at the last physics tick. This is the origin for
-## aiming and bullets; it ignores head bob and every other camera effect.
+## aiming and bullets; it ignores head bob and every other camera effect, but
+## includes lean, which really moves the head.
 func get_eye_position() -> Vector3:
-	return global_position + Vector3.UP * get_eye_height()
+	return global_position + Vector3.UP * get_eye_height() + get_lean_offset()
+
+
+## Sideways eye offset from leaning, metres, in world space.
+func get_lean_offset(amount: float = lean) -> Vector3:
+	return Basis(Vector3.UP, yaw) * Vector3.RIGHT * (settings.lean_offset * amount)
 
 
 func is_mantling() -> bool:
@@ -335,6 +364,9 @@ func get_stance_name() -> String:
 ## Moves the player and clears momentum, e.g. for a respawn.
 func teleport(new_position: Vector3, new_yaw: float = 0.0) -> void:
 	_mantling = false
+	lean = 0.0
+	_previous_lean = 0.0
+	_pad_lean = 0.0
 	global_position = new_position
 	velocity = Vector3.ZERO
 	yaw = new_yaw
@@ -380,6 +412,45 @@ func _advance_mantle(delta: float) -> void:
 		velocity = forward * settings.walk_speed * settings.mantle_exit_speed_fraction * weapon_speed_scale
 		_jump_consumed = false
 		mantle_finished.emit()
+
+
+func _toggle_pad_lean() -> void:
+	_sprint_toggle_before = GameInput.toggles.get("sprint", false)
+	_restore_sprint_toggle = true
+	if not is_zero_approx(_pad_lean):
+		_pad_lean = 0.0
+		return
+	var strafe: float = Input.get_axis("move_left", "move_right")
+	_pad_lean = -1.0 if strafe < -0.2 else 1.0
+
+
+## Moves `lean` toward the requested side, then limits it so the leaned eye
+## stays out of walls. Sprinting, sliding, airborne and mantling stand you up.
+func _update_lean(delta: float) -> void:
+	_previous_lean = lean
+	if not sprint_blocked:
+		_pad_lean = 0.0
+	var target: float = 0.0
+	var can_lean: bool = input_enabled and not _mantling and stance != Stance.SLIDE and not is_sprinting and _was_on_floor
+	if can_lean:
+		var keys: float = Input.get_action_strength("lean_right") - Input.get_action_strength("lean_left")
+		target = keys if not is_zero_approx(keys) else _pad_lean
+	else:
+		_pad_lean = 0.0
+	lean = move_toward(lean, target, delta / settings.lean_seconds)
+	if is_zero_approx(lean) or not is_inside_tree():
+		return
+	var side: float = signf(lean)
+	_lean_probe.radius = settings.lean_probe_radius
+	_lean_query.shape = _lean_probe
+	_lean_query.transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP * get_eye_height())
+	_lean_query.motion = get_lean_offset(side)
+	_lean_query.collision_mask = collision_mask
+	_lean_query.exclude = [get_rid()]
+	var fractions: PackedFloat32Array = get_world_3d().direct_space_state.cast_motion(_lean_query)
+	var allowed: float = fractions[0] if fractions.size() > 0 else 1.0
+	if absf(lean) > allowed:
+		lean = side * allowed
 
 
 func _apply_mouse_mode() -> void:
@@ -527,8 +598,12 @@ func _update_head(fraction: float) -> void:
 	var eye: float = settings.eye_height_for(lerpf(_previous_height, _height, fraction))
 	var origin: Vector3 = get_global_transform_interpolated().origin
 	var recoil: Vector2 = _previous_recoil.lerp(Vector2(recoil_pitch, recoil_yaw), fraction)
+	var leaned: float = lerpf(_previous_lean, lean, fraction)
+	# The sideways offset is gameplay (see get_eye_position); the roll is
+	# purely cosmetic and never reaches the aim basis.
+	var roll: float = -deg_to_rad(settings.lean_roll_degrees) * leaned
 	_head.global_transform = Transform3D(
-		Basis.from_euler(Vector3(_view_pitch(pitch + recoil.x), yaw + recoil.y, 0.0)), origin + Vector3.UP * eye
+		Basis.from_euler(Vector3(_view_pitch(pitch + recoil.x), yaw + recoil.y, roll)), origin + Vector3.UP * eye + get_lean_offset(leaned)
 	)
 
 

@@ -1,12 +1,12 @@
 extends GutTest
-## Milestone 20: mantling over ledges, on the real player scene
+## Milestone 20: mantling over ledges and leaning, on the real player scene
 ## with Jolt colliders and real physics ticks.
 
 const PLAYER_SCENE: PackedScene = preload("res://player/player.tscn")
 const RANGE: PackedScene = preload("res://range/range.tscn")
 const ACTIONS: Array[StringName] = [
 	&"move_forward", &"move_left", &"move_right", &"jump", &"sprint", &"crouch",
-	&"aim", &"fire",
+	&"lean_left", &"lean_right", &"aim", &"fire",
 ]
 
 var _world: Node3D
@@ -30,6 +30,7 @@ func before_each() -> void:
 func after_each() -> void:
 	for action: StringName in ACTIONS:
 		Input.action_release(action)
+	GameInput.controller_active = false
 
 
 func _box(size: Vector3, centre: Vector3) -> StaticBody3D:
@@ -183,3 +184,151 @@ func test_ledges_in_the_range_movement_test_area() -> void:
 			assert_false(ledge.is_empty(), "ledge at %s" % entry[0])
 			if not ledge.is_empty():
 				assert_almost_eq(float(ledge["height"]), float(entry[1]), 0.02)
+
+
+# --- Lean ---
+
+
+func test_lean_moves_the_gameplay_eye_and_shots_but_roll_is_cosmetic() -> void:
+	var upright: Vector3 = _player.get_eye_position()
+	var forward: Vector3 = -_player.get_aim_basis().z
+	var fired: Array[Vector3] = []
+	var system := ProjectileSystem.new()
+	_world.add_child(system)
+	system.projectile_fired.connect(func(_slot: int, origin: Vector3, _v: Vector3, _s: ProjectileSpec) -> void: fired.append(origin))
+	Input.action_press(&"lean_right")
+	await wait_physics_frames(roundi(_settings.lean_seconds * 60.0) + 2)
+	assert_eq(_player.lean, 1.0, "fully leaned after lean_seconds")
+	var offset: Vector3 = _player.get_eye_position() - upright
+	assert_almost_eq(offset.x, _settings.lean_offset, 0.001, "eye moved right (+X at yaw 0)")
+	assert_almost_eq(offset.y, 0.0, 0.001)
+	assert_almost_eq((-_player.get_aim_basis().z).distance_to(forward), 0.0, 0.0001, "aim direction unchanged")
+	assert_almost_eq(_player.get_aim_basis().x.y, 0.0, 0.0001, "no roll in the aim basis")
+	await wait_process_frames(2)
+	var head := _player.get_node("Head") as Node3D
+	assert_lt(head.global_basis.x.y, -0.05, "the camera rolls toward the lean (cosmetic)")
+	Input.action_press(&"fire")
+	await wait_physics_frames(3)
+	Input.action_release(&"fire")
+	assert_gt(fired.size(), 0)
+	assert_almost_eq(fired[0].x, _settings.lean_offset, 0.01, "the bullet leaves from the leaned eye")
+
+
+func test_lean_stops_at_a_wall() -> void:
+	_box(Vector3(0.2, 4.0, 4.0), Vector3(0.6, 2.0, 0.0))
+	await wait_physics_frames(2)
+	Input.action_press(&"lean_right")
+	await wait_physics_frames(20)
+	assert_lt(_player.lean, 1.0, "clamped by the wall 0.5 m to the right")
+	assert_lt(_player.get_eye_position().x + _settings.lean_probe_radius, 0.5 + 0.01, "the eye stays out of the wall")
+	Input.action_release(&"lean_right")
+	Input.action_press(&"lean_left")
+	await wait_physics_frames(30)
+	assert_eq(_player.lean, -1.0, "the open side leans fully")
+
+
+func test_sprinting_and_jumping_stand_you_up() -> void:
+	Input.action_press(&"lean_left")
+	await wait_physics_frames(15)
+	assert_eq(_player.lean, -1.0)
+	Input.action_press(&"move_forward")
+	Input.action_press(&"sprint")
+	await wait_physics_frames(30)
+	assert_true(_player.is_sprinting)
+	assert_eq(_player.lean, 0.0, "no lean while sprinting")
+	Input.action_release(&"sprint")
+	await wait_physics_frames(30)
+	assert_eq(_player.lean, -1.0, "leans again when walking")
+
+
+func test_hit_zones_lean_with_the_head() -> void:
+	var health := _player.get_node("Health") as PlayerHealth
+	var head_x: float = health.zones[0].global_position.x
+	var torso_x: float = health.zones[1].global_position.x
+	var leg_x: float = health.zones[4].global_position.x
+	Input.action_press(&"lean_right")
+	await wait_physics_frames(20)
+	assert_almost_eq(health.zones[0].global_position.x - head_x, _settings.lean_offset, 0.001, "head follows the eye")
+	assert_almost_eq(health.zones[1].global_position.x - torso_x, _settings.lean_offset * 0.5, 0.001, "torso half")
+	assert_almost_eq(health.zones[4].global_position.x, leg_x, 0.001, "legs stay")
+
+
+func _pad_click(pressed: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = JOY_BUTTON_LEFT_STICK
+	event.pressed = pressed
+	Input.parse_input_event(event)
+
+
+func test_controller_lean_is_a_left_stick_click_while_aiming() -> void:
+	_pad_click(true)
+	_pad_click(false)
+	await wait_physics_frames(15)
+	assert_eq(_player.lean, 0.0, "LS without aiming is just sprint")
+	Input.action_press(&"aim")
+	Input.action_press(&"move_left")
+	await wait_physics_frames(5)
+	assert_true(_player.sprint_blocked)
+	_pad_click(true)
+	_pad_click(false)
+	await wait_physics_frames(20)
+	assert_eq(_player.lean, -1.0, "leans toward the strafe side")
+	_pad_click(true)
+	_pad_click(false)
+	await wait_physics_frames(20)
+	assert_eq(_player.lean, 0.0, "a second click straightens")
+	_pad_click(true)
+	_pad_click(false)
+	await wait_physics_frames(20)
+	assert_eq(_player.lean, -1.0)
+	Input.action_release(&"aim")
+	await wait_physics_frames(20)
+	assert_eq(_player.lean, 0.0, "releasing aim straightens")
+
+
+func test_keyboard_sprint_while_aiming_does_not_lean() -> void:
+	Input.action_press(&"aim")
+	await wait_physics_frames(5)
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_SHIFT
+	key.pressed = true
+	Input.parse_input_event(key)
+	await wait_physics_frames(20)
+	key.pressed = false
+	Input.parse_input_event(key)
+	assert_eq(_player.lean, 0.0)
+
+
+# --- Bindings ---
+
+
+func _key(code: Key) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	return event
+
+
+func test_q_and_e_lean_and_the_flash_moves_to_f() -> void:
+	assert_true(InputMap.event_is_action(_key(KEY_Q), &"lean_left"))
+	assert_true(InputMap.event_is_action(_key(KEY_E), &"lean_right"))
+	assert_true(InputMap.event_is_action(_key(KEY_F), &"throw_tactical"))
+	assert_false(InputMap.event_is_action(_key(KEY_Q), &"throw_tactical"))
+
+
+func test_version_two_bindings_move_the_flash_off_q() -> void:
+	var path: String = "user://test_bindings_v2.cfg"
+	var config := ConfigFile.new()
+	config.set_value("format", "version", 2)
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_LEFT_SHOULDER
+	config.set_value("actions", "throw_tactical", [GameInput.encode(_key(KEY_Q)), GameInput.encode(pad)])
+	config.save(path)
+	var saved: Array[InputEvent] = InputMap.action_get_events(&"throw_tactical")
+	GameInput.load_bindings(path)
+	assert_false(InputMap.event_is_action(_key(KEY_Q), &"throw_tactical"), "Q now leans")
+	assert_true(InputMap.event_is_action(_key(KEY_F), &"throw_tactical"), "the new default key replaces it")
+	assert_true(InputMap.event_is_action(pad, &"throw_tactical"), "the pad binding is kept")
+	InputMap.action_erase_events(&"throw_tactical")
+	for event: InputEvent in saved:
+		InputMap.action_add_event(&"throw_tactical", event)
+	DirAccess.remove_absolute(path)

@@ -90,6 +90,16 @@ extends Resource
 ## Forward speed kept on top, as a share of walk speed.
 @export_range(0.0, 1.0, 0.05) var mantle_exit_speed_fraction: float = 0.5
 
+@export_group("Lean")
+## Sideways eye offset at full lean. Moves the gameplay eye, so shots come
+## from the leaned position.
+@export_range(0.0, 1.0, 0.01, "suffix:m") var lean_offset: float = 0.4
+## Cosmetic camera roll at full lean.
+@export_range(0.0, 30.0, 0.5, "suffix:°") var lean_roll_degrees: float = 10.0
+## Seconds to go from upright to full lean.
+@export_range(0.05, 1.0, 0.01, "suffix:s") var lean_seconds: float = 0.2
+## Radius of the probe that stops the leaned eye entering walls.
+@export_range(0.02, 0.4, 0.01, "suffix:m") var lean_probe_radius: float = 0.15
 
 
 ## Target ground speed for a stance/sprint combination.
