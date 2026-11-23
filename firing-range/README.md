@@ -4,7 +4,9 @@ A first-person shooter MVP set on a military-style firing range, built in Godot 
 
 ## Status
 
-**Milestone 19 implemented, owner play-test pending.** Frag (G / RB) and flash (Q / LB) grenades, with ammo resupply crates in the range and arenas. **The controller bumpers now throw grenades; Y swaps weapons.** [Equipment and play-test](#milestone-19--equipment)
+**Milestone 20 implemented, owner play-test pending.** Jump at a ledge to mantle onto it; lean with Q / E (or LS while aiming on a controller). **The flash grenade moved from Q to F.** Prone was considered and left out (see the milestone section). [Movement and play-test](#milestone-20--movement-depth)
+
+**Milestone 19 implemented, owner play-test pending.** Frag (G / RB) and flash (F / LB) grenades, with ammo resupply crates in the range and arenas. **The controller bumpers now throw grenades; Y swaps weapons.** [Equipment and play-test](#milestone-19--equipment)
 
 **Milestone 18 implemented, owner play-test pending.** Choose **Game Modes** for Survival Waves, Team Deathmatch or Gun Game. [Match rules and play-test](#milestone-18--game-modes)
 
@@ -177,7 +179,9 @@ You can also open `project.godot` in the editor and press F5.
 | Incoming shield test round (shield ready only; non-scoring) | B |
 | Insert an armor plate (hold to chain plates; fire cancels) | 4 |
 | Frag grenade: hold to cook, release to throw | G |
-| Flash grenade: release to throw (doesn't cook) | Q |
+| Flash grenade: release to throw (doesn't cook) | F |
+| Lean left / right (hold) | Q / E |
+| Mantle onto a ledge | Jump while pushing forward at it (or hold jump in the air) |
 | Debug: one incoming rifle round at you from a random bearing (non-scoring) | K |
 | Bot Practice: navigate, select difficulty, back | Arrows / Enter / Esc or D-pad / A / B |
 | FOV down / up | `[` / `]` |
@@ -600,7 +604,8 @@ Disconnecting the active pad pauses the range and clears held/toggled actions.
 | Right stick | Look | Mouse |
 | RT / LT | Fire / ADS | Left / right mouse |
 | RB | Frag grenade (hold to cook, release to throw) | G |
-| LB | Flash grenade | Q |
+| LB | Flash grenade | F |
+| LT + LS click | Lean toward your strafe side (click again or release LT to straighten) | Q / E |
 | A | Jump | Space |
 | B | Crouch / slide | Ctrl / C |
 | X | Reload | R |
@@ -888,7 +893,7 @@ crates** (two behind the firing line in the range and in every match arena).
 | Slot | Grenade | Keyboard / pad | How it works |
 |---|---|---|---|
 | Lethal | Shrike F-1 frag | G / RB | The fuse (3.5 s) starts when you press. Hold to cook it shorter, release to throw. Hold past the fuse and it goes off in your hand. The blast is the rocket's system: 150 damage, falling off to nothing at 7 m, armor first, blocked by cover, and it shoves props and bodies. |
-| Tactical | Glare T-2 flash | Q / LB | Release to throw; it never cooks. Goes off 1.6 s after leaving your hand. Anyone with a clear view within 20 m is blinded for up to 3 s: bots stop seeing and shooting you, and your own screen whites out if you look at it. Facing away or standing behind cover reduces or blocks it. |
+| Tactical | Glare T-2 flash | F / LB (Q before Milestone 20) | Release to throw; it never cooks. Goes off 1.6 s after leaving your hand. Anyone with a clear view within 20 m is blinded for up to 3 s: bots stop seeing and shooting you, and your own screen whites out if you look at it. Facing away or standing behind cover reduces or blocks it. |
 
 - With a grenade in hand, your weapon can't fire or aim, and you can't insert a
   plate. The HUD shows `FUSE` with a bar while a frag cooks, and the counts and
@@ -911,7 +916,7 @@ crates** (two behind the firing line in the range and in every match arena).
    go off in your hand.
 2. Throw a frag near the dummies and props. Check damage numbers, armor breaking
    first, props shoved, and that a dummy behind solid cover is spared.
-3. Tap **Q** a few metres ahead while looking at it: the screen whites out and
+3. Tap **F** a few metres ahead while looking at it: the screen whites out and
    fades. Throw one behind you, then one behind a wall: weaker, then nothing.
 4. In **Bot Practice** or **Team Deathmatch**, flash a group of bots: they should
    stop shooting for a few seconds, then recover. Bots behind cover are not
@@ -926,3 +931,54 @@ crates** (two behind the firing line in the range and in every match arena).
 8. **Judge by feel:** throw distance and arc, fuse lengths, how blinding the
    whiteout is at 5, 10 and 15 m, and the crate recharge time. These are tuning
    calls for the owner.
+
+
+## Milestone 20 — Movement depth
+
+Existing movement tuning is unchanged: every walk, sprint, crouch, jump and
+slide value is the same, and a test freezes them.
+
+- **Mantling.** Jump while pushing forward at a ledge and you climb onto it
+  instead of jumping. In the air, holding jump and forward catches a ledge you
+  reach. Standing, you can climb ledges from 0.45 m up to 1.95 m (your height
+  plus a hand's reach); crouched, up to 1.25 m. A running jump plus a held jump
+  reaches about 2.6 m. There has to be room for your body on top, so a ledge
+  under a low roof needs you crouched first. The climb takes 0.2 s plus 0.2 s
+  per metre (0.5 s for a 1.5 m ledge) and you can't fire during it.
+- **Movement test area.** Behind the 0.5 / 1.0 / 1.5 m steps are three new
+  walls: 1.9 m (the highest you can climb standing), 2.4 m (only with a
+  running jump and a held jump) and 3.0 m (out of reach).
+- **Lean.** Hold **Q** or **E**. Your head really moves 0.4 m sideways, so you can
+  peek and shoot around cover, and your head and upper body hit zones move
+  with it. You can't lean through a wall. On a controller, aim with **LT** and
+  click **LS** to lean toward the side you're strafing (right if you aren't).
+  Click again or let go of LT to straighten. Sprinting, sliding, jumping or
+  mantling stands you up. The camera tilts a little; that tilt is only visual.
+- **Prone was left out.** A real prone needs a horizontal body, which can clip
+  into walls when you turn in tight spaces. A short upright body would fake it
+  but let you crawl under 0.8 m gaps and wouldn't match the hit zones. Both
+  would destabilise the existing movement, which the milestone rules out.
+  See DECISIONS.
+- **Key change.** The flash grenade moved from **Q** to **F** so Q / E can lean.
+  Saved key bindings are updated automatically.
+
+### Movement play-test
+
+1. In the movement test area, walk at each step (0.5, 1.0, 1.5 m) and jump:
+   you should climb straight on. Try the 1.9 m wall standing (climbs), the
+   2.4 m wall (only with a running jump while holding jump) and the 3.0 m wall
+   (never).
+2. Crouch and try the 1.5 m step: too high crouched. Stand up and it works.
+3. Jump at a ledge and try to fire mid-climb: nothing fires.
+4. Stand beside a stall partition or wall and lean around it with **Q** / **E**.
+   Shoot a dummy from the leaned position. Lean into a wall: your view stops
+   short of it.
+5. Lean, then sprint, jump or slide: you stand straight. Let go and lean again.
+6. In **Bot Practice**, lean out from cover: bots should be able to hit the part
+   of you that sticks out, and not the part that stays behind cover.
+7. Check **F** throws the flash and **Q** no longer does.
+8. **With a physical controller:** hold LT, strafe left or right, click LS to
+   lean that way; click again to straighten; release LT to straighten. Check
+   that LS still sprints when not aiming. **Needs a human with a real pad.**
+9. **Judge by feel:** climb speed, how far the lean goes and the camera tilt.
+   These are tuning calls for the owner.

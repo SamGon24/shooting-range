@@ -2381,3 +2381,116 @@ inspected for:
 The first in-hand grenade pose was hidden behind the rifle, then too large; it
 was moved to the lower left before committing. Physical-controller checks,
 grenade feel and flash strength await the owner's play-test.
+
+
+## Milestone 20: movement depth
+
+Existing movement tuning is unchanged. A test freezes all 25 pre-existing
+`MovementSettings` values; mantle and lean values are new fields only.
+
+### Mantling
+
+Mantling replaces a jump rather than adding a button. It triggers when a
+buffered jump (or, in the air, a held jump) meets a reachable ledge while the
+player pushes forward at least as hard as sprint requires. Sliding keeps its
+slide-jump. Detection runs only on those ticks:
+
+1. A forward ray just under `mantle_min_height` (0.45 m), reaching the capsule
+   radius plus `mantle_wall_reach` (0.6 m), must hit a near-vertical face.
+2. A downward ray just inside the face, from `collider height + 0.15 m` above
+   the feet, must land on a walkable top. The ledge height must be in range:
+   0.45–1.95 m standing, 0.45–1.25 m crouched.
+3. The current capsule must fit on top (shape query), and `test_move` must find
+   both legs of the path clear: straight up the wall, then across.
+
+The climb is a fixed timeline from the Resource (0.2 s + 0.2 s per metre, 70%
+rising, 30% moving across) with smoothstep easing. Positions are set directly
+on the already-verified path, and the player leaves at half walk speed. Weapon
+input is blocked during the climb, as is starting a grenade. The player
+doesn't change stance to fit: a ledge under a low roof needs crouching first.
+That avoids changing the capsule mid-climb.
+
+Holding jump in the air also catches ledges, so a running jump reaches about
+2.6 m (0.65 m jump plus 1.95 m). That was a deliberate result of the catch
+rule, found in testing. The movement test area therefore has three walls
+behind the existing steps: 1.9 m (climbable standing), 2.4 m (jump-catch only)
+and 3.0 m (out of reach). Each step and wall is covered by a detection test in
+the real range scene.
+
+### Lean
+
+Lean is gameplay, not a camera trick. `PlayerController.lean` (−1 to 1) shifts
+`get_eye_position` sideways by up to `lean_offset` (0.4 m). Bullets, the aim
+assist ray and bots' view of you all use that eye. The aim direction is
+unchanged. The camera also rolls up to 10°, but only the camera: the aim basis
+carries no roll, so recoil and zeroing are unaffected. Each tick while leaning,
+a 0.15 m sphere cast from the upright eye limits the lean so the eye stays out
+of walls. Lean takes `lean_seconds` (0.2 s) to go fully over. Sprinting,
+sliding, being airborne, mantling or being dead stands you up.
+
+The hit zones lean with you: the head by the full offset, the torso and arms
+by half, the legs not at all. What sticks out from cover can be hit, and the
+rest stays covered.
+
+### Lean controls
+
+- **Keyboard:** hold Q or E. The flash grenade moved from Q to F, with the
+  owner's agreement. Saved bindings move to version 3: a version 2 file drops Q
+  from the flash, and because that leaves the flash with no keyboard key, its
+  new default (F) is added back. The general rule is that a retired binding
+  gives way to the current default of the same device type.
+- **Controller:** every button was bound. With the owner's agreement, clicking
+  LS while aiming toggles lean toward the strafe side (right with no strafe).
+  Clicking again or releasing aim straightens. Aiming already overrides sprint
+  (Milestone 15.5), so LS has nothing else to do while aimed. Only a joypad
+  event triggers it, so Shift while aiming never leans. With toggle-sprint on,
+  the click's sprint toggle is undone so leaning doesn't leave sprint toggled.
+
+### Prone was left out
+
+The milestone allows prone only if it fits without destabilising existing
+movement. It doesn't:
+- **A real prone** needs a horizontal collider. That turns with the view and
+  can clip into walls when turning in tight spaces, and it breaks the
+  assumptions that the body never rotates and that the capsule grows from the
+  feet up.
+- **A short upright capsule** (the minimum is 0.7 m, twice the radius) would
+  fake it. But it would let the player crawl under 0.8 m gaps, and the hit
+  zones would describe a crouch, not a prone body.
+
+Either would change existing movement behaviour, so prone is recorded as not
+done rather than shipped in a cheaper, misleading form.
+
+### Milestone 20 verification
+
+**548/548 GUT tests**, with clean headless boots of the range and a team match.
+New tests cover:
+- the frozen tuning
+- mantles onto 1.0 and 1.5 m ledges on the Resource timeline
+- 3.0 m and 0.3 m ledges refused
+- headroom (refused standing, accepted crouched)
+- a running jump catching a 2.4 m ledge
+- no firing while climbing
+- detection on every step and wall of the real movement test area
+- lean moving the eye and the bullet origin but not the aim, with a cosmetic
+  roll only
+- the wall clamp, standing up on sprint, leaning hit zones
+- pad lean on LS while aiming (and never from keyboard Shift)
+- the Q / E / F bindings and the version 2 migration
+
+The mantle commit was verified on its own: the staged tree was checked out
+separately and passed its 540 tests before committing.
+
+The same audio-at-quit leak from Milestone 19 still appears on forced team-match
+exits, with the same types.
+
+Movie Maker frames show the approach to the 1.5 m step, the view from on top,
+and a left lean with the horizon rolled the right way.
+
+**Performance not measured this milestone.** Two attempts at the worst-case
+probe ran with 24–55% and then 0% window focus, so macOS paced them as
+background windows. Those runs are excluded. The only new per-tick cost is one
+sphere cast while leaning, plus up to two rays and a shape query on mantle
+attempts. There is no new rendering. The probe should be repeated with the
+window in front:
+`godot --always-on-top -- --mode=teams --scoreboard --perf-probe --perf-fire --perf-stress --perf-grenades`
