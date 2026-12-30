@@ -1,5 +1,7 @@
 # Project: Firing Range (FPS MVP)
 
+Current implementation status (2026-12-30): milestones 1–23 are implemented. Phase 3 is ready for final owner review after verification. Read `firing-range/README.md` and the final `firing-range/docs/DECISIONS.md` sections for checks, measured budget adjustments and the remaining first-use shader hitch. Current working rules live in `firing-range/CLAUDE.md`.
+
 A first-person shooter MVP: a military-style firing range for testing weapons and gunplay feel, inspired by the modern battle-royale firing ranges. Realistic ballistics and a smooth, responsive feel matter more than visuals.
 
 ## Hard constraints
@@ -7,7 +9,7 @@ A first-person shooter MVP: a military-style firing range for testing weapons an
 - **Target machine:** Intel MacBook Pro, quad-core i5, 8 GB RAM, Intel Iris Plus integrated GPU, macOS Sequoia. Hold **60 fps at 1280x720**, and check this at every milestone.
 - **Engine:** Godot 4.x (latest stable), **GDScript with static typing everywhere**.
 - **Physics:** set `physics/3d/physics_engine = Jolt Physics`. Physics tick is 60 Hz; never write gameplay logic that depends on frame rate.
-- **Renderer:** Mobile. Switch to Compatibility only if Mobile can't hold 60 fps, and record that switch in `docs/DECISIONS.md`.
+- **Renderer:** Compatibility/OpenGL. The measured renderer decision and current performance evidence are in `firing-range/docs/DECISIONS.md`; `firing-range/CLAUDE.md` contains the current working rules.
 - **Units:** 1 Godot unit = 1 meter. Use real-world SI values for velocities, masses and gravity (9.81 m/s²).
 - **Original IP only:** no names, logos, UI art, sounds or assets from any existing game. Weapons get fictional names. Use greybox geometry, or CC0 assets (Kenney, Quaternius) with the source credited in `CREDITS.md`.
 - **Everything stays text-based** (`.tscn`, `.tres`, `.gd`). No binary scene formats.
@@ -61,7 +63,7 @@ A first-person shooter MVP: a military-style firing range for testing weapons an
 ## Future phases (not now, but don't block them)
 
 - **Web export:** keep the Compatibility renderer and GDScript only; avoid threads, native plugins and file system access in gameplay code.
-- **Controller support:** all input goes through InputMap actions, never hardcoded keys or mouse buttons. Look/aim code takes an input delta that a gamepad stick can feed later.
+- **Controller support:** implemented; all gameplay input goes through InputMap. Owner confirmation of controller and mouse settings is recorded in the README.
 
 ## Phase 2: Content and polish (post-MVP)
 
@@ -258,4 +260,4 @@ Phase 1 (movement, ballistics, targets, HUD) and Phase 2 (loadout, attachments, 
 ## Future phases (not now, but don't block them)
 
 - **Web export:** keep the Compatibility renderer and GDScript only. Avoid threads, native plugins and file system access outside `user://` in gameplay code.
-- **Controller support:** all input goes through InputMap actions, never hardcoded keys or mouse buttons. Look and aim code takes an input delta that a gamepad stick can feed later.
+- **Controller support:** implemented; owner input validation is recorded in the README.

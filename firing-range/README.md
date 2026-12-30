@@ -1,30 +1,23 @@
 # Firing Range
 
-A first-person shooter MVP set on a military-style firing range, built in Godot 4 for testing weapons and gunplay feel. The goal is realistic ballistics (simulated projectiles with gravity and drag, not hitscan) and smooth, responsive movement. Visuals are deliberately greybox.
+A first-person shooter MVP set on a military-style firing range, built in Godot 4 for testing weapons and gunplay feel. The goal is realistic ballistics (simulated projectiles with gravity and drag, not hitscan) and smooth, responsive movement. Visuals use original low-poly procedural models, with the original greybox style available as a low-detail fallback.
 
 ## Status
 
-**Milestone 21 implemented, owner play-test pending.** Weapons earn XP and level up from 1 to 5, unlocking attachments. **Attachments in your saved loadout that your weapons haven't unlocked yet are left off in play**; turn on **Unlock all** in the Armory to keep testing with everything. [Progression and play-test](#milestone-21--progression)
+**All planned features through milestone 23 are implemented. Final owner review pending.**
 
-**Milestone 20 implemented, owner play-test pending.** Jump at a ledge to mantle onto it; lean with Q / E (or LS while aiming on a controller). **The flash grenade moved from Q to F.** Prone was considered and left out (see the milestone section). [Movement and play-test](#milestone-20--movement-depth)
+**Verification:** 585/585 regression tests pass. Rendered checks hold 60 fps capped on the target machine; measured limits and the remaining cold first-use hitch are recorded in DECISIONS.
 
-**Milestone 19 implemented, owner play-test pending.** Frag (G / RB) and flash (F / LB) grenades, with ammo resupply crates in the range and arenas. **The controller bumpers now throw grenades; Y swaps weapons.** [Equipment and play-test](#milestone-19--equipment)
+- **Phase 1 (1–6) and Phase 2 (7–12):** complete and previously play-tested.
+- **Phase 3 (13–23):** controller support, native-resolution optics, health/plates, challenges, bots, matches, grenades, mantling/leaning, weapon progression, a second map and visual upgrades implemented.
+- **Owner input validation (2026-12-29):** controller and mouse settings work as intended. The owner also gave positive overall play feedback. Device model/connection and individual checklist results were not provided; this does not claim a measured rumble test or approval of every tuning value.
+- **New:** select **Map: Firing Range / Breaker Yard** on the main menu before Play, Bot Practice or Game Modes. Challenges always use their authored range targets.
+- **New:** original low-poly weapon parts, geared training humanoids, reinforced props, concrete surfaces and team markings. **Settings → Low detail** restores the original visual style without changing gameplay.
+- **Saved loadouts:** progression still leaves locked attachments off in play. Turn on **Armory → Unlock all** for unrestricted testing.
 
-**Milestone 18 implemented, owner play-test pending.** Choose **Game Modes** for Survival Waves, Team Deathmatch or Gun Game. [Match rules and play-test](#milestone-18--game-modes)
+The new range and scoped stress runs hold 60 fps capped. Extreme native-lens stress reaches about 78 fps uncapped in both styles, and the existing ~230 ms first-use shader hitch remains; see DECISIONS for the explicit budget exceptions.
 
-**Milestone 17 implemented, owner play-test pending.** Choose **Bot Practice** and a difficulty from the main menu. See the [bot practice checklist](#bot-practice-play-test).
-
-**Milestone 16 implemented.** Select **Challenges** on the main menu to play one of four scored runs. Owner play-test pending. [Rules and play-test](#milestone-16--range-challenges).
-
-**Milestone 15.5 (bug fixes) implemented: aiming now works while moving, and the vest can start empty. Play-test pending.**
-
-**Milestone 15 implemented (player health, armor plates, damage, death and respawn); play-test pending.** The range stays invulnerable by default. See [Milestone 15](#milestone-15--player-health-and-damage).
-
-**Milestones 13–14 implemented; play-tests pending.** Controller hardware validation remains open. The 2×, 3.5× and 4× optics use sharp native-resolution lenses, clear peripheral vision and visible weapons; only 8× uses blackout. See the mapping and numbered checklists below.
-
-**MVP complete (Milestones 1 to 6), play-tested.**
-
-**Phase 2 complete (Milestones 7–12) — all nine weapons, attachments, handling animations, main menu and saved-loadout Armory, and the final polish pass. Play-tested by the project owner (see DECISIONS, Play-test record).** The rifle and sniper keep their exact Milestone 6 stats and behavior with no attachments fitted; a frozen fixture verifies every original exported stat.
+The numbered checklists below remain available for final owner review. Earlier milestone notes are historical; current verification and measurements are in the final DECISIONS sections.
 
 Movement and range (Milestone 1):
 
@@ -122,7 +115,7 @@ Polish (Milestone 12):
 - Muzzle smoke and ejected casings, both pooled and cosmetic. Self-loaders throw their casing on the shot; the sniper and shotgun throw it as the bolt or pump opens. The rocket launcher smokes and ejects nothing; melee does neither. Casings last 2 s and are invisible to projectiles, melee and blasts.
 - Particle effects are warmed before the first shot (see DECISIONS): the first shot of a session no longer freezes the game for about half a second on the target GPU. A smaller first-hit stall remains and is documented as a known issue.
 
-Later Phase 2 work is listed under [Roadmap](#roadmap) and [Future phases and known limitations](#future-phases-and-known-limitations).
+Remaining validation is listed under [Roadmap](#roadmap) and [Future phases and known limitations](#future-phases-and-known-limitations).
 
 ## Requirements
 
@@ -443,6 +436,15 @@ The main scene is `ui/main_menu.tscn`. `range/range.tscn` remains directly runna
 - [x] **11. Main menu and Armory:** controller-navigable menus, shared settings, primary / secondary selection, computed stat comparisons, animated greybox preview and saved loadouts. Play-tested.
 - [x] **12. Polish:** angle-limited ragdoll joints, hittable corpses, adjustable sniper zero, TTK-from-first-shot option, pooled smoke and casings, particle warm-up and final arsenal performance. Play-tested; one first-hit stall remains (see DECISIONS).
 
+- [x] **13–14. Controller and optics:** input parity, remapping, prompts, hybrid optic and sharp native-resolution lenses.
+- [x] **15 / 15.5. Player health and fixes:** armor, regeneration, plating, death/respawn, aiming while moving and optional empty vest.
+- [x] **16–19. Gameplay:** scored challenges, bots, three match modes, frag/flash grenades and resupply.
+- [x] **20–21. Movement and progression:** mantle, lean, weapon XP and attachment unlocks.
+- [x] **22. Second map:** Breaker Yard, shared layout/navigation data, team spawns, safer respawns and main-menu selection.
+- [x] **23. Visual upgrade:** measured procedural-model spike, upgraded arsenal/humanoids/props/surfaces and saved low-detail fallback.
+
+These checks indicate implementation; final owner acceptance and remaining performance limitations are recorded separately.
+
 ## Main menu and Armory play-test
 
 1. Start normally. Navigate Play, Armory, Settings and Quit using arrows / Tab and Enter, then a controller's D-pad / left stick and A. Check visible focus. Quit should close the application.
@@ -583,7 +585,7 @@ Time to kill is measured in physics time from the first damaging hit on each dum
 ## Future phases and known limitations
 
 - **Web:** browser export and browser performance are not yet validated. Test pointer-lock gestures, audio unlock, user-config persistence and the selected physics backend in the export templates. Runtime code uses built-in Godot APIs and `user://` storage; no native plugin, subprocess or platform-specific service was added.
-- **Controller:** menus have explicit bindings and focus navigation. Full movement / right-stick aiming, gameplay mappings, dead-zone tuning, remapping and device-specific prompts remain post-MVP. Physical controller validation is still needed.
+- **Controller:** gameplay, menus, remapping and settings are implemented. The owner confirmed controller and mouse settings work (2026-12-29); model/connection and individual rumble results were not supplied.
 - **Physics:** ragdolls are six greybox parts with cone-twist joints. Jolt enforces the limits softly, and Godot exposes no stiffness setting for it, so hard hits overshoot by about 12°. Corpses collide with the world / props and are hit by bullets, but not by other corpses, the player, melee or the knife; this bounds contact cost. Props are capped at eight and recycle after escaping their area.
 - **Display / assets:** OpenGL on the tested Mac uses a 60 fps limiter rather than enforced vsync. Occasional pacing spikes remain possible. Visuals and sounds are placeholders; Movie Maker can still warn about active audio playbacks at capture shutdown.
 
@@ -596,7 +598,7 @@ Time to kill is measured in physics time from the first damaging hit on each dum
 
 TBD.
 
-## Milestone 13 — controller support (hardware play-test pending)
+## Milestone 13 — controller support (owner input check confirmed)
 
 Gameplay uses InputMap for both devices. Prompts follow the last meaningful input;
 small stick noise is ignored. Unmapped pads use Godot's generic button labels.
@@ -658,7 +660,7 @@ Save & Back / Resume to `user://settings.cfg`.
     results with the controller model/connection; synthetic tests cannot certify
     hardware mappings, Bluetooth behavior, drift, rumble or subjective feel.
 
-The Milestone 16 checklist covers challenge navigation on a physical controller. Stop here for the Milestone 13 play-test.
+The Milestone 16 checklist covers challenge navigation on a physical controller. The owner input confirmation is recorded in Status; retain this checklist for any additional device checks.
 
 
 ## Milestone 14 — sharp scope lenses and visible weapons
@@ -706,7 +708,7 @@ reduced-resolution lens is silently selected.
 7. Test mouse and controller aiming, sensitivity settings and FPS. Report any
    hitch with the weapon and optic. Physical-controller validation remains open.
 
-No Milestone 15 work is included.
+This section records milestone 14; later milestones are documented below.
 
 
 ## Milestone 15 — player health and damage
@@ -1041,3 +1043,37 @@ Grenade kills, bot rounds and debug rounds earn nothing. Level thresholds are
    in the Armory with the D-pad. **Needs a human with a real pad.**
 9. **Judge by feel:** how fast weapons level and whether the unlock order makes
    sense. These are tuning calls for the owner.
+
+
+## Milestone 22 — Breaker Yard
+
+Choose **Map: Breaker Yard** at the bottom of the main menu using mouse or arrows / D-pad and Enter / A. Start Play for an empty arena, Bot Practice for opponents, or any Game Mode for a match. The map selection stays selected through Armory, settings, matches and returns to the menu for this session; restarting defaults to the range. Challenges keep their range geometry and targets without discarding the selected map.
+
+Breaker Yard is a 48 × 36 m arena with tall central cover, short firing cover and an open east lane. Four Blue spawns and eight Orange spawns accommodate the maximum match population. Living opponents determine the most distant Blue respawn. Three resupply crates sit near the bases and east lane. Team markings make the bases recognizable. Its navigation mesh is baked from the same boxes used to build gameplay collision.
+
+CLI: `godot -- --map=yard --bots=normal` or `godot -- --map=yard --mode=teams` (mode ids are in `modes/data/`). Re-bake after editing the layout: `godot --headless -s arena/bake_arena.gd`.
+
+### Second-map play-test
+
+1. Select Breaker Yard with mouse, then with D-pad / A. Enter Play, return, enter Bot Practice and a match; verify the selected map is retained. **New menu interaction still merits owner review.**
+2. Walk both bases and the open east lane. Fight around tall and short cover; try mantle and lean. **Judge sightlines, readability, spawn pressure and movement by feel.**
+3. Spend ammo and grenades and use each crate. Die in a match and confirm the respawn places you back at a Blue spawn, with normal health/ammo reset.
+4. Select a challenge while Yard is selected: the range and its targets return. Finish or leave, then start Play: Yard is still selected.
+5. Switch to Firing Range and check the original lanes, targets and movement area.
+
+## Milestone 23 — Original procedural visuals
+
+Every model is made from code-built primitives, with no external asset downloads. Weapon receivers, handguards, magazines and grips have chamfered edges, vents and contrasting hardware. Round barrels use twelve-sided tubes. The nine weapon silhouettes, animated part names, attachment mounts and authored sights stay intact. The Armory uses the same visual meshes as gameplay.
+
+Training humanoids wear a helmet, visor, vest with pouches, joint pads, gloves and boots. Each of the six original hit-zone parts has a matching visual part that follows its pooled ragdoll. Blue and Orange vest colors carry into corpses. Standing bots combine the six parts into one mesh for one draw call. Crates have reinforcement bands and markings; barrels have hoops and a cap. World surfaces use filtered procedural concrete, metre-based seams and darker footings, with new firing-line and team markings.
+
+**Settings → Low detail (original models and surfaces)** switches live and saves on Resume / Save & Back. It restores the original part meshes and metre grid; detail marks disappear. `--low-detail` forces the fallback for a single run. This setting never changes physics, hit zones, ballistic trajectories, weapon stats, sight zeroes or navigation. Meshes are built on setup and shared; there is no per-frame geometry generation. Decorative geometry has no collider.
+
+### Visual-upgrade play-test
+
+1. In the Armory, rotate each weapon and use Show handling. In play, fire, aim, reload and switch all nine weapons. **Judge the silhouettes, colors, sight visibility and animation appearance yourself.**
+2. Fit optics and barrel/magazine attachments. Check the sights remain usable and the handling parts move together.
+3. Inspect a dummy and bots, eliminate them and watch their corpses/reset. In Team Deathmatch, identify Blue and Orange vests before and after an elimination.
+4. Shoot and push crates/barrels. Walk the range and Yard and check the new surfaces and markings.
+5. Pause and toggle Low detail, resume, then switch it off again. Check the original style returns, gameplay stays the same and the preference survives restarting.
+6. **Final human checks:** visual quality, aim comfort, controller navigation to the new controls, frame pacing in a long busy match and any remaining first-use hitch. The automated checks do not certify these subjective results.

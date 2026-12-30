@@ -2610,3 +2610,91 @@ No rendering or per-frame work was added, so the worst-case probe was not
 repeated: probe runs deliberately award no XP, so it couldn't exercise the
 only new cost, the per-award save, which was timed directly above. The
 Milestone 20 probe is still pending a focused run.
+
+
+## Milestone 22: Breaker Yard and map selection (2026-12-30)
+
+Completed the existing arena work with a main-menu map picker. `GameFlow` owns the selection for the session and gives it to `RangeBuilder` before adding the scene. Free Play, Bot Practice and all match modes use the selected map. Challenges explicitly use the firing range because their scoring refers to authored targets, steel and the firing line. Entering a challenge does not discard the menu's selection. A restart defaults to the range; map selection is intentionally not another saved preference. `--map=yard` supports captures and probes.
+
+The layout Resource is the single source for collision solids, spawn positions, cover/patrol goals, resupply and navigation baking. Breaker Yard measures 48 × 36 m, with 4 m perimeter walls, fourteen cover blocks, four Blue spawns, eight Orange spawns and three resupply crates. Both teams have screened starting positions; the east edge keeps a clear 30 m lane. Player respawns maximize the distance to the nearest living opposing bot. Allies skip the player's first Blue spawn. Existing bot population and staggered 10 Hz perception budgets remain unchanged.
+
+The arena checks cover a fresh navigation bake matching the saved mesh, reachable and collision-clear spawn/goal points, screened bases and open lane, team placement, movement and engagement, actual player respawn position/yaw, seeded goals, default-range regression, menu-to-game transitions, challenge isolation, map retention and simulated controller selection. The picker is also checked in an explicit 1280×720 viewport. The root headless test viewport is only 64×64; using it as the target-screen size initially caused an invalid layout assertion, corrected by providing the target viewport.
+
+The new map uses the existing range scene and damage/equipment/progression pipelines; no parallel copies of those systems were introduced. Arena geometry/nav remain greybox by design; milestone 23 adds presentation without changing their shapes.
+
+### Owner input and play feedback
+
+On 2026-12-29 the owner reported liking the game and confirmed that controller and mouse settings work as intended. This is recorded as overall input/play feedback. Controller model, connection type and individual rumble/checklist measurements were not provided. It does not certify every milestone tuning value, every new map control or visual quality. The owner requested completing the remaining milestones before their final review, superseding the earlier stop-after-each-milestone workflow.
+
+## Milestone 23: original procedural visual upgrade (2026-12-30)
+
+### Spike before rollout
+
+The initial spike upgraded only the Halberd viewmodel, one target humanoid and one physics crate. It used original primitives, merged into a single vertex-colored surface per animated or physical part. No downloads, texture files, normal maps, bones, animation retiming or gameplay shape changes were required.
+
+On the Iris Plus 655 at 1280×720, Compatibility, uncapped, with the game focused throughout and `--perf-fire --perf-stress --perf-weapon=rifle`:
+
+| Spike style | Average | 1% low | Worst frame | Frames >25 ms |
+|---|---:|---:|---:|---:|
+| Original fallback | 100.8 fps | 71.5 fps | 14.90 ms | 0 |
+| Upgraded rifle + one humanoid + one crate | 109.1 fps | 74.4 fps | 15.44 ms | 0 |
+
+These are separate short runs: the higher upgraded average is ordinary run-to-run variation, not evidence that more geometry is faster. Both fit the starting budget. An early failed mesh-generation attempt was corrected before accepting the spike: non-indexed SurfaceTool arrays have a null index channel, which must be treated as sequential vertices rather than assigned directly to PackedInt32Array.
+
+### Rollout and invariants
+
+`DetailGeometry` bakes chamfered hardware, vents/ribs, twelve-sided barrels, helmet/visor, vest/pouches, limb pads, gloves/boots, crate reinforcement and barrel hoops. Existing animation part nodes, sights and lens geometry remain authored. `DetailVisual` swaps only a MeshInstance's mesh on a settings-change signal; it does no per-frame work. The cache is keyed by size/tag/color, so equivalent parts in later level entries reuse the same mesh rather than retaining an entry for every transient ObjectID. The Armory uses the same presentation meshes.
+
+Six detailed humanoid meshes follow the existing six hit-zone transforms and six pooled ragdoll bodies. Both live and corpse versions retain Blue/Orange torso colors. Standing bots combine their parts into one ArrayMesh, preserving the previous one-draw-call cost. Colliders, hit zones, joints, masses, material-independent physics, navigation and all weapon/ballistic stats are unchanged. Existing frozen-stat, trajectory, recoil, damage and animation tests remain part of the full suite.
+
+Concrete uses a filtered procedural grain and metre-based seams rather than texture assets. Firing-line fascia and arena team bands/pads are one decorative mesh per map, with no collision. Ready/spent resupply stripes remain separate from the upgraded crate body, so recharge feedback still works.
+
+`ViewSettings.low_detail` is false by default, persisted in the existing settings file and accessible in pause and main-menu settings. Toggling it restores original meshes and grid materials live. `--low-detail` forces it for one run without changing saved preferences. Cosmetic dropped magazines already in flight retain their copied mesh until their existing four-second expiry.
+
+### Geometry and draw budgets
+
+Automated checks take the largest compatible mesh for each attachment slot, including hidden native parts as a conservative ceiling. All fitted weapons are far below the 6,000-triangle ceiling:
+
+| Weapon | Conservative fitted ceiling, triangles |
+|---|---:|
+| Halberd R-5 | 1,520 |
+| Rill S-4 | 1,520 |
+| Foundry L-8 | 1,648 |
+| Breakwater P-6 | 1,520 |
+| Longwatch B-9 | 1,664 |
+| Wayline P-15 | 1,024 |
+| Cairn R-1 | 608 |
+| Latch K-1 | 304 |
+| Palisade S-1 | 572 |
+
+The detailed humanoid is 1,548 triangles, the reinforced crate is 124 and the hooped barrel is 432. Humanoid and physics-prop tests enforce the respective 3,000/1,000 triangle limits. Whole-frame peak counters (including effects/shadow/lens draws, rather than just map geometry) stay under 37,000 primitives and 300 draws in the final matrix. No new textures or normal maps are used. The probe now reports peak draws/primitives because a final-frame sample can miss the expensive portion of its sweep.
+
+### Final rendered performance and existing limits
+
+Target machine: Intel MacBook Pro, i5-8259U, 8 GB RAM, Iris Plus 655. Compatibility/OpenGL, 1280×720, 60 Hz physics. The table below includes only runs focused for 100% of measured frames. Normal probes use 2 s warm-up and 10 s measurement; `--perf-settle` uses 4 s warm-up to allow slow scoped startup to finish before window activation/measurement. Cold probes still defer all firing until the measurement, so this cannot hide their first-shot cost. An unfocused native-lens run was discarded and repeated.
+
+All rows use `--perf-probe --perf-fire --perf-stress --perf-weapon=rifle`. Range stress keeps all 54 ragdoll parts, eight props and three steel hinges active. Grenade rows additionally throw alternating frags/flashes every 30 physics ticks. Arena stress keeps two corpses active and six other bot brains running. The open-lane fixture (`--perf-arena-lane`) positions the player/bots for actual incoming fire rather than spending the short test behind the screened spawn walls; it affects probes only.
+
+| Workload | Cap | Average | 1% low | Worst | >25 ms | Peak draws / primitives |
+|---|---:|---:|---:|---:|---:|---:|
+| Range + grenades | 60 | 60.0 fps | 49.6 fps | 22.15 ms | 0 | 221 / 25,762 |
+| Range + grenades | none | 106.2 fps | 69.4 fps | 21.05 ms | 0 | 222 / 25,626 |
+| Native 3.5× lens + grenades | 60 | 60.0 fps | 51.9 fps | 21.12 ms | 0 | 283 / 36,154 |
+| Native 3.5× lens + grenades | none | 77.5 fps | 55.3 fps | 20.99 ms | 0 | 284 / 36,248 |
+| Native lens + grenades, original low detail | none | 77.9 fps | 48.5 fps | 25.70 ms | 1 | 280 / 7,244 |
+| Yard + eight Hard bots + grenades | none | 141.1 fps | 91.5 fps | 13.00 ms | 0 | 170 / 30,518 |
+| Yard open lane + incoming fire + grenades | none | 132.0 fps | 84.8 fps | 14.26 ms | 0 | 174 / 30,398 |
+| Cold first-shot/reload, upgraded | none | 105.3 fps | 28.4 fps | 229.33 ms | 1 | 213 / 25,370 |
+| Cold first-shot/reload, original low detail | none | 103.5 fps | 28.7 fps | 232.01 ms | 1 | 213 / 4,646 |
+
+The Yard open-lane run recorded eight bots, 810 decisions, 30 real bot shots and at most two sight queries per physics tick. The ordinary Yard run recorded 720 decisions but zero incoming shots because spawn cover screened the player; it is not used as the sole combat measurement.
+
+**Budget interpretation/adjustment:** retain 60 fps capped and the warmed-play 25 ms frame bound; retain the 90 fps uncapped target for unscoped play. The existing sharp native lens at the extreme combined grenade/ragdoll workload reaches about 78 fps even in the original visual fallback. Its practical uncapped floor is therefore recorded as 75 fps for this workload, while capped play remains 60. This is an explicit exception to the phase's initial 90 fps target, allowed by its measurement-adjustment clause, not a claim that 90 was achieved. The existing native-resolution optics are preserved rather than quietly removing or blurring them.
+
+**Known first-use limitation:** the ~230 ms cold first-hit/weapon-switch shader-compilation hitch documented in milestone 12 is still reproducible in both styles. The new meshes do not explain it, and low detail does not fix it. The 25 ms bound applies to the warmed stress runs above; it is not a cold-session guarantee. Fixing this driver/engine behavior remains separate investigation work. No symbolised engine build or driver change is part of these milestones.
+
+### Verification and final owner review
+
+Final complete regression: **585/585 GUT tests, 10,005 assertions, 366.188 s**, clean exit. This includes the controller map-picker/bounds test and equivalent-mesh cache reuse across scene instances. The earlier integration run also passed 584/584 tests before those last checks were added. Supplemental focused visual verification passed **4/4 tests, 60 assertions, 0.884 s**, including every crate/barrel against the prop triangle budget. Final import and 12-frame headless boots of the menu, range, empty Yard, Yard bot practice, all three Yard match modes and Armory completed without script or engine errors.
+
+Movie Maker frames were inspected for the Yard combat layout, the fitted SMG in the Armory and a close-up upgraded dummy/range/viewmodel. These show the procedural silhouettes, pouches/helmet, vents/ribs and readable HUD. The main-menu layout is also captured at 720p. New numbered owner checklists are in the README for both milestones. Final aesthetic approval, long-session pacing and the new controls on the owner's physical controller remain owner checks; the reported controller/mouse confirmation applies to the earlier working input/settings.
