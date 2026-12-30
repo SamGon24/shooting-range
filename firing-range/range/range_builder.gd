@@ -86,6 +86,7 @@ func _ready() -> void:
 
 	if ARENAS.has(map):
 		_build_arena(ARENAS[map])
+		_finish_visuals()
 		return
 
 	_build_ground_and_walls()
@@ -97,6 +98,7 @@ func _ready() -> void:
 	_build_targets()
 	_build_props()
 	_build_resupply()
+	_finish_visuals()
 
 
 ## Total width of all lanes, metres.
@@ -507,3 +509,37 @@ func _build_props() -> void:
 		prop.kind = PhysicsProp.Kind.CRATE if index % 2 == 0 else PhysicsProp.Kind.BARREL
 		prop.position = Vector3(locations[index].x, prop.crate_size * 0.5 if prop.kind == PhysicsProp.Kind.CRATE else prop.barrel_height * 0.5, locations[index].y)
 		_geometry.add_child(prop)
+
+
+func _finish_visuals() -> void:
+	ViewSettings.changed.connect(_update_surface_detail)
+	_update_surface_detail()
+	var detail := DetailGeometry.new()
+	var metal := Color(0.16,0.22,0.25)
+	var amber := Color(0.72,0.47,0.16)
+	if arena == null:
+		# Visual fascia follows existing firing-stall geometry. No new collision.
+		for side: float in [-1,1]:
+			detail.box(Vector3(0.025,0.12,ground_behind_line), Vector3(side*(ground_half_width-1.02),0.25,ground_behind_line*0.5), metal, false)
+		for lane: int in lane_count:
+			var x: float = (float(lane)-float(lane_count-1)*0.5)*lane_width
+			detail.box(Vector3(lane_width-0.12,0.02,0.22),Vector3(x,0.025,0.4),metal,false)
+			for stripe: int in 6:
+				detail.box(Vector3(0.12,0.025,0.20),Vector3(x-0.5+float(stripe)*0.2,0.03,0.4),amber,false)
+	else:
+		# Team-colored architectural bands are visual children of the arena.
+		for side: float in [-1,1]:
+			var team_color := Color(0.1,0.43,0.65) if side > 0 else Color(0.75,0.29,0.12)
+			detail.box(Vector3(46,0.18,0.02),Vector3(0,2.0,side*16.98),team_color,false)
+			for x: float in [-6,6]:
+				detail.box(Vector3(2,0.018,1.5),Vector3(x,0.015,side*14.5),team_color,false)
+	var dressing := MeshInstance3D.new()
+	dressing.name = "ArchitecturalDetail"
+	dressing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(dressing)
+	DetailVisual.bind(dressing, detail.finish())
+
+
+func _update_surface_detail() -> void:
+	for material: ShaderMaterial in _grid_materials.values():
+		material.set_shader_parameter(&"low_detail", ViewSettings.low_detail or "--low-detail" in OS.get_cmdline_user_args())

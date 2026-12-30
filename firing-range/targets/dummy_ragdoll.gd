@@ -36,7 +36,7 @@ func _ready() -> void:
 	visible = false
 
 
-func setup(transforms: Array[Transform3D], shapes: Array[Shape3D], meshes: Array[Mesh], owner_transform: Transform3D) -> void:
+func setup(transforms: Array[Transform3D], shapes: Array[Shape3D], meshes: Array[Mesh], owner_transform: Transform3D, details: Array[Mesh] = []) -> void:
 	for index: int in transforms.size():
 		var body := RagdollPart.new()
 		body.ragdoll = self
@@ -52,6 +52,8 @@ func setup(transforms: Array[Transform3D], shapes: Array[Shape3D], meshes: Array
 		var instance := MeshInstance3D.new()
 		instance.mesh = meshes[index]
 		body.add_child(instance)
+		if index < details.size():
+			DetailVisual.bind(instance, details[index])
 		add_child(body)
 		body.global_transform = transforms[index]
 		parts.append(body)

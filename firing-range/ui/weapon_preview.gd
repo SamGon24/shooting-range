@@ -69,6 +69,7 @@ func show_build(build: WeaponBuild) -> void:
 			mount.add_child(part)
 			var point := part.get_node(attachment.part_mount) as Node3D
 			part.transform = point.transform.affine_inverse()
+	DetailVisual.weapon(_model)
 	_pivot.add_child(_model)
 	logic = WeaponLogic.new(build.get_stats())
 	logic.equip_instantly()

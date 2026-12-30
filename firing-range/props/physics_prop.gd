@@ -51,6 +51,7 @@ func _ready() -> void:
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	add_child(instance)
+	DetailVisual.bind(instance, DetailGeometry.part(mesh, "crate" if kind == Kind.CRATE else "barrel_prop"))
 	_home = global_transform
 
 

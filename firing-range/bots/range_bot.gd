@@ -63,31 +63,25 @@ func _ready() -> void:
 ## The six upright boxes have fixed local poses. Draw them together while the
 ## original colliders and the independent ragdoll meshes retain their roles.
 func _batch_upright_meshes() -> void:
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.roughness = 1.0
-	var cube := BoxMesh.new()
-	cube.size = Vector3.ONE
-	cube.material = material
-	var batch := MultiMesh.new()
-	batch.transform_format = MultiMesh.TRANSFORM_3D
-	batch.use_colors = true
-	batch.mesh = cube
-	batch.instance_count = zones.size()
-	for i: int in zones.size():
-		var visual := zones[i].get_child(1) as MeshInstance3D
-		var box := visual.mesh as BoxMesh
-		var pose: Transform3D = zones[i].transform * visual.transform
-		pose.basis = pose.basis * Basis.from_scale(box.size)
-		batch.set_instance_transform(i, pose)
-		var color: Color = (box.material as StandardMaterial3D).albedo_color
-		if team >= 0 and zones[i].zone == TargetSettings.Zone.TORSO:
-			color = Color(0.12, 0.58, 1.0) if team == 0 else Color(1.0, 0.34, 0.09)
-		batch.set_instance_color(i, color)
+	# Both styles remain one draw call per standing bot. The six individual
+	# visuals are hidden; hit zones and the pooled corpse keep their shapes.
+	var low := DetailGeometry.new()
+	var high := DetailGeometry.new()
+	for zone: TargetHitZone in zones:
+		var visual := zone.get_child(1) as MeshInstance3D
+		var original: Mesh = visual.get_meta(&"detail_low") as Mesh
+		var detailed: Mesh = visual.get_meta(&"detail_high") as Mesh
+		var material := original.surface_get_material(0) as StandardMaterial3D
+		low.add(original, zone.transform, material.albedo_color)
+		# Detailed vertex colors are preserved by add_colored.
+		high.add_colored(detailed, zone.transform)
 		visual.hide()
-	var upright := MultiMeshInstance3D.new()
-	upright.multimesh = batch
+	var upright := MeshInstance3D.new()
+	upright.name = "BotVisual"
+	upright.mesh = low.finish()
 	_pivot.add_child(upright)
+	DetailVisual.bind(upright, high.finish())
+
 
 func _reset_bot() -> void:
 	global_position = home

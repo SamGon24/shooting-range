@@ -7,6 +7,7 @@
 shader_type spatial;
 render_mode specular_disabled;
 
+uniform bool low_detail = true;
 uniform vec3 base_color : source_color = vec3(0.42, 0.44, 0.46);
 uniform vec3 line_color : source_color = vec3(0.30, 0.32, 0.34);
 // Size of one minor cell in metres.
@@ -51,9 +52,19 @@ void fragment() {
 	}
 
 	vec2 minor_uv = plane / cell_size;
-	float minor = grid(minor_uv, minor_line_width) * minor_strength;
-	float major = grid(minor_uv / major_every, major_line_width);
-
-	ALBEDO = mix(base_color, line_color, max(minor, major));
+	if (low_detail) {
+		float minor = grid(minor_uv, minor_line_width) * minor_strength;
+		float major = grid(minor_uv / major_every, major_line_width);
+		ALBEDO = mix(base_color, line_color, max(minor, major));
+	} else {
+		// Seam spacing stays in metres; filtered aggregate avoids distant shimmer.
+		vec2 tile = floor(plane * 12.0);
+		float grain = fract(sin(dot(tile, vec2(127.1, 311.7))) * 43758.5453);
+		float fade = 1.0 - clamp(length(fwidth(plane * 12.0)), 0.0, 1.0);
+		vec3 concrete = base_color * (0.96 + (grain - 0.5) * 0.035 * fade);
+		float seams = grid(plane / (n.y > 0.5 ? 4.0 : 2.0), 0.006);
+		float footing = n.y < 0.5 ? 1.0 - smoothstep(0.0, 0.5, world_position.y) : 0.0;
+		ALBEDO = mix(concrete, base_color * 0.68, max(seams * 0.65, footing * 0.4));
+	}
 	ROUGHNESS = 1.0;
 }

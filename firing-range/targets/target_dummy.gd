@@ -38,11 +38,14 @@ func _ready() -> void:
 	var transforms: Array[Transform3D] = []
 	var shapes: Array[Shape3D] = []
 	var meshes: Array[Mesh] = []
+	var details: Array[Mesh] = []
 	for zone: TargetHitZone in zones:
 		transforms.append(zone.global_transform)
 		shapes.append((zone.get_child(0) as CollisionShape3D).shape)
-		meshes.append((zone.get_child(1) as MeshInstance3D).mesh)
-	ragdoll.setup(transforms, shapes, meshes, global_transform)
+		var visual := zone.get_child(1) as MeshInstance3D
+		meshes.append(visual.get_meta(&"detail_low") as Mesh)
+		details.append(visual.get_meta(&"detail_high") as Mesh)
+	ragdoll.setup(transforms, shapes, meshes, global_transform, details)
 
 
 func _physics_process(delta: float) -> void:
@@ -105,6 +108,10 @@ func _add_zone(kind: TargetSettings.Zone, size: Vector3, centre: Vector3, color:
 	collider.shape = shape
 	body.add_child(collider)
 	var material := StandardMaterial3D.new()
+	if self is RangeBot and kind == TargetSettings.Zone.TORSO:
+		var bot := self as RangeBot
+		if bot.team >= 0:
+			color = Color(0.12, 0.58, 1.0) if bot.team == 0 else Color(1.0, 0.34, 0.09)
 	material.albedo_color = color
 	material.roughness = 1.0
 	var mesh := BoxMesh.new()
@@ -115,3 +122,4 @@ func _add_zone(kind: TargetSettings.Zone, size: Vector3, centre: Vector3, color:
 	body.add_child(instance)
 	_pivot.add_child(body, true)
 	zones.append(body)
+	DetailVisual.bind(instance, DetailGeometry.part(mesh, "head" if kind == TargetSettings.Zone.HEAD else ("torso" if kind == TargetSettings.Zone.TORSO else ("leg" if centre.y < 0.8 else "arm"))))

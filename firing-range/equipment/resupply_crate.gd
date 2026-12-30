@@ -40,6 +40,7 @@ func _ready() -> void:
 	mesh.mesh = box
 	mesh.position.y = data.size_m.y * 0.5
 	add_child(mesh)
+	DetailVisual.bind(mesh, DetailGeometry.part(box, "crate"))
 	var stripe := BoxMesh.new()
 	stripe.size = Vector3(data.size_m.x * 1.01, 0.06, data.size_m.z * 1.01)
 	_stripe = StandardMaterial3D.new()

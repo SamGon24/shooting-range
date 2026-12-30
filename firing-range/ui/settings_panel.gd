@@ -13,6 +13,7 @@ func _ready() -> void:
 	_add_slider("FOV kick scale", "fov_kick_scale", 0.0, 2.0, 0.05)
 	_add_slider("Master volume", "master_volume", 0.0, 1.0, 0.05)
 	_add_slider("Effects volume", "effects_volume", 0.0, 1.0, 0.05)
+	_add_toggle("Low detail (original models and surfaces)", "low_detail")
 	_add_toggle("Show gameplay FPS", "show_fps")
 	_add_toggle("Time to kill starts at the first shot", "ttk_from_first_shot")
 	_add_toggle("Range invulnerability", "range_invulnerable")

@@ -125,6 +125,7 @@ func _ready() -> void:
 			continue
 		# Models wait outside the tree until they are the current weapon.
 		var model := data.viewmodel_scene.instantiate() as Node3D
+		DetailVisual.weapon(model)
 		_set_viewmodel_layer(model)
 		_model_rests[data] = model.transform
 		_models[data] = model
@@ -522,6 +523,7 @@ func _rebuild_attachments(data: WeaponData) -> void:
 		if mount == null:
 			continue
 		var part := attachment.part_scene.instantiate() as Node3D
+		DetailVisual.weapon(part)
 		_set_viewmodel_layer(part)
 		mount.add_child(part)
 		var point := part.get_node(attachment.part_mount) as Node3D
