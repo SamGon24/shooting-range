@@ -176,6 +176,9 @@ func test_respawn_goes_to_the_blue_spawn_farthest_from_opponents() -> void:
 	practice.bots[0].global_position = Vector3(6.0, 0.0, 12.0)
 	picked = health.spawn_picker.call()
 	assert_eq(Vector2(picked.x, picked.y), Vector2(-6.0, 14.5))
+	health._respawn()
+	assert_eq(health.player.global_position, ArenaLayout.spawn_position(picked))
+	assert_eq(health.player.yaw, ArenaLayout.spawn_yaw(picked))
 
 
 func test_seeded_goals_repeat() -> void:
@@ -216,3 +219,33 @@ func test_menu_map_selection_reaches_play_bots_and_matches_but_challenges_keep_t
 	await wait_physics_frames(6)
 	assert_null((flow.active as RangeBuilder).arena)
 	assert_eq(flow.selected_map, &"yard", "challenge does not discard map selection")
+
+
+func _pad(button: JoyButton) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = button
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await get_tree().process_frame
+
+
+func test_map_picker_fits_the_screen_and_accepts_controller_selection() -> void:
+	var flow := GameFlow.new()
+	flow.config_path = "/tmp/gut_map_picker.cfg"
+	add_child_autoqfree(flow)
+	await wait_process_frames(2)
+	var menu := flow.active as MainMenu
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1280, 720)
+	add_child_autoqfree(viewport)
+	var sized_menu := MainMenu.new()
+	sized_menu.config = LoadoutConfig.new()
+	viewport.add_child(sized_menu)
+	await wait_process_frames(2)
+	assert_lte(sized_menu.map_picker.get_global_rect().end.y, 720.0)
+	menu.map_picker.grab_focus()
+	await _pad(JOY_BUTTON_A)
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_A)
+	assert_eq(flow.selected_map, &"yard")
