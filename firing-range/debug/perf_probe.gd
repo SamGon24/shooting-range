@@ -48,6 +48,9 @@ const GUARD_INTERVAL_TICKS: int = 15
 const GUARD_TEST_DISTANCE_M: float = 2.0
 const GUARD_ROUND: ProjectileSpec = preload("res://debug/data/guard_probe_round.tres")
 
+var _warmup_seconds: float = WARMUP_SECONDS
+var _peak_draws: int = 0
+var _peak_primitives: int = 0
 var _player: PlayerController
 var _elapsed: float = 0.0
 var _last_ticks_usec: int = 0
@@ -86,6 +89,8 @@ func _ready() -> void:
 		set_process(false)
 		set_physics_process(false)
 		return
+	if OS.get_cmdline_user_args().has("--perf-settle"):
+		_warmup_seconds = 4.0
 	if OS.get_cmdline_user_args().has("--perf-2x"):
 		_probe_optic = preload("res://weapons/attachments/data/scope_2x.tres")
 	elif OS.get_cmdline_user_args().has("--perf-4x"):
@@ -121,6 +126,7 @@ func _count_shots() -> void:
 			Input.action_press("aim")
 		weapons.shot_fired.connect(func(_data: WeaponData) -> void: _shots += 1)
 		weapons.reload_started.connect(func(_empty: bool, _duration: float) -> void: _reloads += 1)
+	_place_arena_workload()
 	var view := get_tree().get_first_node_in_group(WeaponView.GROUP) as WeaponView
 	if view != null:
 		_drop_pool = view.get_drop_pool()
@@ -133,6 +139,25 @@ func _count_shots() -> void:
 	var explosions := get_tree().get_first_node_in_group(ExplosionSystem.GROUP) as ExplosionSystem
 	if explosions != null:
 		explosions.exploded.connect(func(_point: Vector3, _data: ExplosionData) -> void: _blasts += 1)
+
+
+## Probe-only open-lane placement: exercise actual incoming fire instead of
+## spending the short measurement waiting behind screened arena spawns.
+func _place_arena_workload() -> void:
+	if "--perf-arena-lane" not in OS.get_cmdline_user_args() or _weapons == null:
+		return
+	var arena := get_tree().get_first_node_in_group(ArenaMap.GROUP) as ArenaMap
+	var practice := get_tree().get_first_node_in_group(&"bot_practice") as BotPractice
+	if arena == null or practice == null:
+		return
+	Input.action_release("move_forward")
+	_weapons.player.teleport(Vector3(19.5, 0, 8), 0)
+	for index: int in practice.bots.size():
+		var bot: RangeBot = practice.bots[index]
+		bot.global_position = Vector3(18.5 + float(index % 3), 0, -4.0 - float(index / 3) * 2.0)
+		bot.home = bot.global_position
+		bot.facing = Vector3.BACK
+		bot.reset_physics_interpolation()
 
 
 func _select_weapon() -> void:
@@ -167,7 +192,7 @@ func _physics_process(_delta: float) -> void:
 		_player._controller_look(_delta, true)
 	if _weapons == null or _weapons.get_current_data() == null:
 		return
-	if _cold and _elapsed < WARMUP_SECONDS:
+	if _cold and _elapsed < _warmup_seconds:
 		return
 	if _drop_pool != null:
 		_peak_drops = maxi(_peak_drops, _drop_pool.active_count())
@@ -248,7 +273,7 @@ func _process(delta: float) -> void:
 	var now: int = Time.get_ticks_usec()
 	var frame_usec: int = now - _last_ticks_usec
 	_last_ticks_usec = now
-	if frame_usec > 80000 and _elapsed >= WARMUP_SECONDS:
+	if frame_usec > 80000 and _elapsed >= _warmup_seconds:
 		print("slow frame at %.2f s: %.2f ms, %d shots, %d impacts" % [_elapsed, float(frame_usec) / 1000.0, _shots, _hits])
 	_elapsed += delta
 
@@ -270,11 +295,13 @@ func _process(delta: float) -> void:
 			if not optic_pose.is_empty():
 				optic_pose["world"] = optic_pose["rest"]
 				overlay.update_view(data, 1.0, get_viewport().get_camera_3d(), optic_pose)
-			if overlay.lens_active and _elapsed >= WARMUP_SECONDS:
+			if overlay.lens_active and _elapsed >= _warmup_seconds:
 				_lens_frames += 1
 				_lens_peak_size = maxi(_lens_peak_size,overlay.render_size)
-	if _elapsed < WARMUP_SECONDS:
+	if _elapsed < _warmup_seconds:
 		return
+	_peak_draws = maxi(_peak_draws, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+	_peak_primitives = maxi(_peak_primitives, int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
 	_frame_times_usec.append(frame_usec)
 	if _stress == null:
 		_stress = get_tree().get_first_node_in_group(&"range_stress")
@@ -284,7 +311,7 @@ func _process(delta: float) -> void:
 		_max_ragdoll_parts = maxi(_max_ragdoll_parts, active)
 	if DisplayServer.window_is_focused():
 		_focused_frames += 1
-	if _elapsed >= WARMUP_SECONDS + MEASURE_SECONDS:
+	if _elapsed >= _warmup_seconds + MEASURE_SECONDS:
 		_report_and_quit()
 
 
@@ -322,6 +349,9 @@ func _report_and_quit() -> void:
 	var window_size: Vector2i = DisplayServer.window_get_size()
 	var viewport_size: Vector2i = get_viewport().get_visible_rect().size
 	print("=== PERF PROBE ===")
+	print("visual detail:   %s" % ("original" if ViewSettings.low_detail or "--low-detail" in OS.get_cmdline_user_args() else "detailed"))
+	print("peak draws:      %d" % _peak_draws)
+	print("peak primitives: %d" % _peak_primitives)
 	print("renderer:        %s" % RenderingServer.get_current_rendering_method())
 	if _probe_optic != null:
 		print("optic:           ", _probe_optic.display_name)
