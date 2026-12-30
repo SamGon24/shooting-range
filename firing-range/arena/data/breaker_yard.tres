@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ArenaLayout" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://arena/arena_layout.gd" id="1"]
+[ext_resource type="NavigationMesh" path="res://arena/data/breaker_yard_nav.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Breaker Yard"
+floor_size = Vector2(48, 36)
+wall_height = 4.0
+block_centres = PackedVector3Array(0, 1.25, 10.5, 0, 1.25, -10.5, -6, 1.5, -3, 6, 1.5, -3, -6, 1.5, 3, 6, 1.5, 3, 0, 0.5, 0, -14, 0.5, -5, 14, 0.5, 5, 10, 0.6, -6, -10, 0.6, 6, 14, 0.6, -10, -14, 0.6, 10, -18, 0.75, 0)
+block_sizes = PackedVector3Array(16, 2.5, 0.6, 16, 2.5, 0.6, 2, 3, 2, 2, 3, 2, 2, 3, 2, 2, 3, 2, 5, 1, 0.5, 4, 1, 0.5, 4, 1, 0.5, 1.5, 1.2, 1.5, 1.5, 1.2, 1.5, 1.5, 1.2, 1.5, 1.5, 1.2, 1.5, 6, 1.5, 6)
+blue_spawns = PackedVector3Array(-2, 14.5, 0, 2, 14.5, 0, -6, 14.5, 0, 6, 14.5, 0)
+orange_spawns = PackedVector3Array(-2, -14, 180, 2, -14, 180, -6, -14, 180, 6, -14, 180, -2, -16, 180, 2, -16, 180, -6, -16, 180, 6, -16, 180)
+cover_points = PackedVector2Array(-6, -5, 6, -5, -6, 5, 6, 5, 0, -1.5, 0, 1.5, 10, -8, -10, 8, 14, -12, -14, 12, -14, -6.5, 14, 6.5, -4, -12.5, 4, -12.5, -4, 12.5, 4, 12.5)
+patrol_points = PackedVector2Array(0, -7, 0, 7, -11, 0, 11, 0, 19.5, -8, 19.5, 8, -19, -9, -19, 9)
+resupply_positions = PackedVector2Array(-10, 14.5, 10, 14.5, 20, 0)
+navigation_mesh = ExtResource("2")

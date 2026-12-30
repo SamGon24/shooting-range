@@ -64,8 +64,16 @@ const WORLD_LAYER: int = 1
 @export_group("Physics props")
 @export_range(0, 8) var prop_count: int = 8
 
+## Maps other than the range, by id. Their geometry, spawns and navigation
+## come from an ArenaLayout Resource.
+const ARENAS: Dictionary[StringName, ArenaLayout] = {&"yard": preload("res://arena/data/breaker_yard.tres")}
+const RANGE_MAP: StringName = &"range"
+
 var bot_practice: bool = false
 var show_distance_markers: bool = true
+## Which map this scene builds: the range, or an arena id from ARENAS.
+var map: StringName = RANGE_MAP
+var arena: ArenaMap
 var _geometry: Node3D
 var _grid_materials: Dictionary[Color, ShaderMaterial] = {}
 var _flat_materials: Dictionary[Color, StandardMaterial3D] = {}
@@ -75,6 +83,10 @@ func _ready() -> void:
 	_geometry = Node3D.new()
 	_geometry.name = "Geometry"
 	add_child(_geometry)
+
+	if ARENAS.has(map):
+		_build_arena(ARENAS[map])
+		return
 
 	_build_ground_and_walls()
 	_build_firing_line()
@@ -440,6 +452,44 @@ func _flat_material(color: Color) -> StandardMaterial3D:
 	material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	_flat_materials[color] = material
 	return material
+
+
+## Builds an arena map instead of the range: its solids, hit dispatch, ammo
+## crates and navigation, then puts the player on a Blue spawn. In the arena
+## a respawn goes to the Blue spawn farthest from any living opponent.
+func _build_arena(layout: ArenaLayout) -> void:
+	var solids: Array[AABB] = layout.solids()
+	for index: int in solids.size():
+		var box: AABB = solids[index]
+		var kind: String = "ArenaFloor" if index == 0 else ("ArenaWall" if index <= 4 else "Cover")
+		var color: Color = ground_color if index == 0 else (wall_color if index <= 4 or box.size.y >= 2.5 else prop_color)
+		_add_box(kind, box.size, box.get_center(), color)
+	var targets := Node3D.new()
+	targets.name = "Targets"
+	add_child(targets)
+	targets.add_child(TargetHits.new())
+	resupply_positions = layout.resupply_positions
+	_build_resupply()
+	arena = ArenaMap.new(layout)
+	arena.name = "Arena"
+	add_child(arena)
+	var player := get_node_or_null("Player") as PlayerController
+	if player == null:
+		return
+	var start: Vector3 = arena.spawn(0, 0)
+	player.teleport(ArenaLayout.spawn_position(start), ArenaLayout.spawn_yaw(start))
+	var health := player.get_node_or_null("Health") as PlayerHealth
+	if health != null:
+		health.spawn_picker = _safest_spawn
+
+
+func _safest_spawn() -> Vector3:
+	var threats := PackedVector3Array()
+	for node: Node in get_tree().get_nodes_in_group(&"target_dummy"):
+		var bot := node as RangeBot
+		if bot != null and bot.team != 0 and not bot.state.dead:
+			threats.append(bot.global_position)
+	return arena.safest_blue_spawn(threats)
 
 
 func _build_resupply() -> void:

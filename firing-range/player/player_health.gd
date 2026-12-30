@@ -41,6 +41,9 @@ var last_death_zone: Zone = Zone.TORSO
 var last_death_source: DamageSource.Kind = DamageSource.Kind.BALLISTIC
 var spawn_position: Vector3
 var spawn_yaw: float = 0.0
+## Optional `() -> Vector3` returning a spawn (x, z, yaw degrees) for each
+## respawn; maps with several spawns install it. Otherwise the start point.
+var spawn_picker: Callable
 ## True from the plate button until the plate goes in or is cancelled,
 ## including the time the weapon takes to go away.
 var plating: bool = false
@@ -245,7 +248,11 @@ func _die(hit: ProjectileHit, zone: Zone) -> void:
 
 func _respawn() -> void:
 	if player != null:
-		player.teleport(spawn_position, spawn_yaw)
+		if spawn_picker.is_valid():
+			var picked: Vector3 = spawn_picker.call()
+			player.teleport(ArenaLayout.spawn_position(picked), ArenaLayout.spawn_yaw(picked))
+		else:
+			player.teleport(spawn_position, spawn_yaw)
 		player.input_enabled = true
 	if weapons != null:
 		weapons.reset_for_respawn()

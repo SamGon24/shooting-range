@@ -26,6 +26,10 @@ func _ready() -> void:
 	_system = get_tree().get_first_node_in_group(ProjectileSystem.GROUP) as ProjectileSystem
 	var weapons := get_tree().get_first_node_in_group(WeaponController.GROUP) as WeaponController
 	weapons.shot_fired.connect(_on_player_attack)
+	var arena := get_tree().get_first_node_in_group(ArenaMap.GROUP) as ArenaMap
+	if arena != null:
+		_place_on_arena(arena)
+		return
 	for index: int in clampi(requested_count, 1, LIMIT):
 		var bay := BAY.instantiate() as NavigationRegion3D
 		bay.position = Vector3(-12 + (index % 4) * 8, 0, -13 if index < 4 else -25)
@@ -39,6 +43,28 @@ func _ready() -> void:
 		bot.configure(bay, difficulty, EQUIPMENT, session_seed + index)
 		bay.add_child(bot)
 		bots.append(bot)
+
+## Arena maps use team spawns instead of bays: Blue allies take the Blue
+## spawns after the player's, everyone else the Orange spawns.
+func _place_on_arena(arena: ArenaMap) -> void:
+	var blue: int = 1
+	var orange: int = 0
+	for index: int in clampi(requested_count, 1, LIMIT):
+		var bot := RangeBot.new()
+		if match_session:
+			bot.team = 0 if index < allied_count else 1
+			bot.stay_down = single_life
+		var spawn: Vector3
+		if bot.team == 0:
+			spawn = arena.spawn(0, blue)
+			blue += 1
+		else:
+			spawn = arena.spawn(1, orange)
+			orange += 1
+		bot.configure_arena(arena, spawn, difficulty, EQUIPMENT, session_seed + index)
+		arena.add_child(bot)
+		bots.append(bot)
+
 
 func _on_player_attack(data: WeaponData) -> void:
 	if data.delivery.kind != DeliveryData.Kind.MELEE:

@@ -5,8 +5,11 @@ signal bots_requested(level: BotDifficulty)
 signal modes_requested
 signal challenges_requested
 signal armory_requested
+signal map_selected(id: StringName)
 signal quit_requested
 
+var selected_map: StringName = &"range"
+var map_picker: OptionButton
 var config: LoadoutConfig
 var settings_path: String = "user://settings.cfg"
 var play_button: Button
@@ -45,7 +48,16 @@ func _ready() -> void:
 	var quit_button: Button = MenuStyle.button("Quit", func() -> void: quit_requested.emit())
 	for button: Button in [play_button, armory_button, settings_button, challenges, _bot_button, modes, quit_button]:
 		_home.add_child(button)
-	SettingsPanel.wire_focus([play_button, armory_button, settings_button, challenges, _bot_button, modes, quit_button])
+	map_picker = OptionButton.new()
+	map_picker.name = "MapPicker"
+	map_picker.add_item("Map: Firing Range")
+	map_picker.add_item("Map: Breaker Yard")
+	map_picker.select(1 if selected_map == &"yard" else 0)
+	map_picker.item_selected.connect(func(index: int) -> void:
+		selected_map = &"yard" if index == 1 else &"range"
+		map_selected.emit(selected_map))
+	_home.add_child(map_picker)
+	SettingsPanel.wire_focus([play_button, armory_button, settings_button, challenges, _bot_button, modes, quit_button, map_picker])
 	var summary := VBoxContainer.new()
 	summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	summary.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -54,7 +66,7 @@ func _ready() -> void:
 	summary.add_child(MenuStyle.label("YOUR LOADOUT", 16, MenuStyle.ACCENT))
 	summary.add_child(MenuStyle.label(config.primary.display_name, 28))
 	summary.add_child(MenuStyle.label(config.secondary.display_name, 28))
-	summary.add_child(MenuStyle.label("Five lanes. Nine weapons. One place to find your feel.", 16, MenuStyle.MUTED))
+	summary.add_child(MenuStyle.label("Two maps. Nine weapons. Find your feel.", 16, MenuStyle.MUTED))
 	summary.add_child(MenuStyle.label("Arrows / D-pad: navigate   Enter / A: select", 14, MenuStyle.MUTED))
 	_settings = VBoxContainer.new()
 	_settings.add_theme_constant_override("separation", 16)

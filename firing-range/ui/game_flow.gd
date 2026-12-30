@@ -6,6 +6,7 @@ var config: LoadoutConfig
 var config_path: String = LoadoutConfig.SAVE_PATH
 var settings_path: String = "user://settings.cfg"
 var scores_path: String = ChallengeScores.PATH
+var selected_map: StringName = &"range"
 var active: Node
 var _transition: int = 0
 
@@ -13,6 +14,9 @@ var _transition: int = 0
 func _ready() -> void:
 	config = LoadoutConfig.new()
 	config.load_from_disk(config_path)
+	for argument: String in OS.get_cmdline_user_args():
+		if argument == "--map=yard":
+			selected_map = &"yard"
 	# Existing probe/capture commands remain direct range runs.
 	for argument: String in OS.get_cmdline_user_args():
 		for mode: ModeRule in MatchScreen.RULES:
@@ -37,7 +41,7 @@ func _ready() -> void:
 
 static func wants_range(arguments: PackedStringArray) -> bool:
 	for argument: String in arguments:
-		if argument == "--range" or argument == "--perf-probe" or argument.begins_with("--pose=") or argument.begins_with("--hold="):
+		if argument.begins_with("--map=") or argument == "--range" or argument == "--perf-probe" or argument.begins_with("--pose=") or argument.begins_with("--hold="):
 			return true
 	return false
 
@@ -57,6 +61,8 @@ func _clear() -> void:
 func show_menu(focus_armory: bool = false) -> void:
 	_clear()
 	var menu := MainMenu.new()
+	menu.selected_map = selected_map
+	menu.map_selected.connect(func(id: StringName) -> void: selected_map = id)
 	menu.config = config
 	menu.settings_path = settings_path
 	menu.bots_requested.connect(func(level: BotDifficulty) -> void: play.call_deferred(null, level))
@@ -149,6 +155,7 @@ func play(rule: ChallengeRule = null, level: BotDifficulty = null, run: MatchSta
 	range_scene.pause_menu.settings_path = settings_path
 	range_scene.pause_menu.return_to_menu_enabled = true
 	range_scene.pause_menu.return_requested.connect(show_menu.call_deferred)
+	range_scene.map = selected_map if rule == null else &"range"
 	range_scene.bot_practice = level != null
 	range_scene.show_distance_markers = run == null
 	var health := range_scene.weapon_controller.player.get_node("Health") as PlayerHealth

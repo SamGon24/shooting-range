@@ -8,6 +8,8 @@ var team := -1
 var stay_down := false
 var brain: BotBrain
 var bay: NavigationRegion3D
+## Set instead of a bay on an arena map: goals and navigation come from it.
+var arena: ArenaMap
 var home: Vector3
 var facing := Vector3.BACK
 var goal: Vector3
@@ -37,6 +39,12 @@ func configure(region: NavigationRegion3D, level: BotDifficulty, equipment: Weap
 	_round.match_team = team
 	position = Vector3(2, 0, 1.5)
 	armor_plates = 1
+
+## Places the bot on an arena spawn (x, z, yaw degrees) instead of a bay.
+func configure_arena(map: ArenaMap, spawn: Vector3, level: BotDifficulty, equipment: WeaponData, bot_seed: int) -> void:
+	configure(null, level, equipment, bot_seed)
+	arena = map
+	position = ArenaLayout.spawn_position(spawn)
 
 func _ready() -> void:
 	super()
@@ -172,6 +180,9 @@ func decide(health: PlayerHealth, system: ProjectileSystem, opponent: RangeBot =
 func _plan_route() -> void:
 	path.clear()
 	waypoint = 0
+	if arena != null:
+		_plan_arena_route()
+		return
 	match brain.state:
 		BotBrain.State.TAKE_COVER:
 			goal = bay.global_position + Vector3(0, 0, -1.5)
@@ -181,6 +192,22 @@ func _plan_route() -> void:
 		_:
 			return
 	var map: RID = bay.get_navigation_map()
+	if NavigationServer3D.map_get_iteration_id(map) > 0:
+		path = NavigationServer3D.map_get_path(map, global_position, goal, true)
+
+## Arena goals: the nearest cover point, another cover point within reach,
+## or a patrol point, drawn with the bot's own seeded RNG.
+func _plan_arena_route() -> void:
+	match brain.state:
+		BotBrain.State.TAKE_COVER:
+			goal = arena.cover_goal(global_position)
+		BotBrain.State.REPOSITION:
+			goal = arena.reposition_goal(global_position, brain.rng)
+		BotBrain.State.PATROL:
+			goal = arena.patrol_goal(brain.rng)
+		_:
+			return
+	var map: RID = arena.navigation_map()
 	if NavigationServer3D.map_get_iteration_id(map) > 0:
 		path = NavigationServer3D.map_get_path(map, global_position, goal, true)
 
